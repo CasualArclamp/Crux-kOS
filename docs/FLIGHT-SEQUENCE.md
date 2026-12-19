@@ -1,6 +1,7 @@
-# Flight sequence and guidance
+# Flight sequence
 
-This document gives the steps of `launch.ks` in the order of the flight.
+This document gives the steps of `launch.ks` in the order of the flight. Refer to
+[Guidance methods](GUIDANCE.md) for the mathematics.
 
 ## 1. Countdown and lift-off
 

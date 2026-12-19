@@ -21,7 +21,8 @@ burn and the burn at the apogee with no pilot input.
 
 - [Installation and first flight](docs/INSTALL.md)
 - [Modes of operation](docs/MODES.md)
-- [Flight sequence and guidance](docs/FLIGHT-SEQUENCE.md)
+- [Flight sequence](docs/FLIGHT-SEQUENCE.md)
+- [Guidance methods](docs/GUIDANCE.md)
 - [Crux GEO mission](docs/CRUX-GEO.md)
 - [Apogee script](docs/APOGEE.md)
 - [Settings](docs/SETTINGS.md)

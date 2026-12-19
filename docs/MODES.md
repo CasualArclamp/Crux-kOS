@@ -16,7 +16,7 @@ script does.
 | 0 | Custom | Your selection | Your selection |
 
 All modes start with the same ascent to a circular parking orbit. Refer to
-[Flight sequence and guidance](FLIGHT-SEQUENCE.md) for that ascent.
+[Flight sequence](FLIGHT-SEQUENCE.md) for that ascent.
 
 ## Mode 1: LEO
 
