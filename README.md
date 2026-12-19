@@ -6,6 +6,17 @@ with Realism Overhaul (RO) and Real Solar System (RSS).
 The scripts ask for the orbit type. They then fly the ascent, the transfer
 burn and the burn at the apogee with no pilot input.
 
+## Start screen
+
+```
+  _____ _____  __  ____   __      ____   _____
+ / ___// __  \/ / / /\ \ / /_____/ __ \ / ___/
+/ /__ / /_/ _/ /_/ /  >   </____/ /_/ /_\__ \
+\___//_/ |_| \____/  /_/ \_\    \____//_____/
+ _ _ __ ___ _  __ _ ___ __ _ _  ___ _ __ _ ___
+    C R U X - O S   //   FLIGHT WARE   // v1.0
+```
+
 ## Scripts
 
 | File | Function |
@@ -15,6 +26,7 @@ burn and the burn at the apogee with no pilot input.
 | `apogee.ks` | Apogee burn for a satellite with its own motor. |
 | `lib_display.ks` | Flight display in the kOS terminal. |
 | `lib_point.ks` | Attitude control with RCS for a stage that coasts. |
+| `lib_splash.ks` | Start screen of Crux-OS. |
 | `boot/` | Boot files that start a script on the pad. |
 
 ## Documents

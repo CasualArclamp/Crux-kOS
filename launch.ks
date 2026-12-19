@@ -77,8 +77,13 @@ unlock steering.
 unlock throttle.
 steeringmanager:resettodefault().
 
+// start screen, only for a start by hand or from the boot file
+if preset:length = 0 {
+  runoncepath("0:/lib_splash.ks").
+  cruxSplash().
+}
 clearscreen.
-say("=== Generic RO launch script ===").
+say("=== Crux-OS: generic RO launch script ===").
 say("Vessel: " + ship:name).
 say("Push Enter to accept the value in [ ].").
 say(" ").

@@ -16,8 +16,10 @@ local GEO_ALT is 35786.           // km
 local ULLAGE_TIME is 12.          // s of RCS ullage before the ignition
 local DISPOSAL_DV is 8.           // m/s: RCS burn of the empty stage
 
+runoncepath("0:/lib_splash.ks").
+cruxSplash().
 clearscreen.
-print "=== Crux GEO mission ===".
+print "=== Crux-OS: GEO mission ===".
 print "Vessel: " + ship:name.
 if ship:status = "PRELAUNCH" or ship:status = "LANDED" {
   // Each parking orbit moves the GEO position about 22 deg to the west.
