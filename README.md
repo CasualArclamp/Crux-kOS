@@ -32,6 +32,7 @@ burn and the burn at the apogee with no pilot input.
 
 ## Documents
 
+- [Install the necessary mods with CKAN](docs/CKAN.md)
 - [Installation and first flight](docs/INSTALL.md)
 - [Modes of operation](docs/MODES.md)
 - [Flight sequence](docs/FLIGHT-SEQUENCE.md)

@@ -68,6 +68,8 @@ The craft files use parts from these mods:
 - RealAntennas
 - kOS
 
+Refer to [Install the necessary mods with CKAN](CKAN.md) for the steps.
+
 A craft does not load if a part is absent. KSP then shows the name of the
 absent part.
 
