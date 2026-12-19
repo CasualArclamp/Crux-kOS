@@ -28,6 +28,7 @@ burn and the burn at the apogee with no pilot input.
 | `lib_point.ks` | Attitude control with RCS for a stage that coasts. |
 | `lib_splash.ks` | Start screen of Crux-OS. |
 | `boot/` | Boot files that start a script on the pad. |
+| `craft/` | Craft files of the Crux launchers, with and without a satellite. |
 
 ## Documents
 
@@ -37,6 +38,7 @@ burn and the burn at the apogee with no pilot input.
 - [Guidance methods](docs/GUIDANCE.md)
 - [Crux GEO mission](docs/CRUX-GEO.md)
 - [Apogee script](docs/APOGEE.md)
+- [Craft files](docs/CRAFT.md)
 - [Settings](docs/SETTINGS.md)
 - [Test status](docs/STATUS.md)
 

@@ -21,7 +21,7 @@ Crux is a family of hydrogen and oxygen launchers for a GEO satellite of about
 | Crux 2 | 2 | `boot/crux2_geo.ks` |
 | Crux 4 | 4 | `boot/crux4_geo.ks` |
 
-The craft files are not in this repository.
+The craft files are in `craft/`. Refer to [Craft files](CRAFT.md).
 
 ## Start
 

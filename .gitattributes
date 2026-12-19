@@ -1,2 +1,3 @@
 *.ks text eol=crlf
 *.md text eol=lf
+*.craft -text
