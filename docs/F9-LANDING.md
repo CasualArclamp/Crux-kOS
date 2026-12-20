@@ -33,7 +33,7 @@ Each stage must have its own kOS processor. The PEKKA stages have one.
 | Step | Computer | What occurs |
 |---|---|---|
 | Ascent | Stage 2 | `launch.ks` flies the pitch program with the nine engines. |
-| Cut-off | Stage 2 | The engines stop when 20% of the stage 1 propellant remains. |
+| Cut-off | Stage 2 | The engines stop when 17% of the stage 1 propellant remains (`RESERVE_PCT`). |
 | Separation | Stage 2 | Stage 2 separates, does the ullage and starts its engine. |
 | Flip | Stage 1 | After 3 s, the booster turns to the launch site with RCS. |
 | Boostback burn | Stage 1 | Three engines burn until the impact point is at the landing point. |
