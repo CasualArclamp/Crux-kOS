@@ -18,6 +18,7 @@
 global PT_RATE is 4.      // deg/s: maximum turn rate
 global PT_TAU is 5.       // s: time constant of the approach
 global PT_BAND is 0.4.    // deg/s: rate error that gives full control
+global PT_DEAD is 0.03.   // smallest control command; a larger value keeps the RCS quiet
 global PT_WARP_ANGLE is 0.5.   // deg: pointing error that permits the warp
 global PT_WARP_LEAD is 10.     // s: the warp stops this long before the end time
 global PT_WARP_RATE is 0.1.    // deg/s: the stage must turn slower than this, on all axes
@@ -56,7 +57,7 @@ function ptAxis {
   // the rate dead band must be smaller than PT_WARP_RATE, or the stage never becomes still
   if abs(err) < 0.3 and abs(rate) < 0.012 { return 0. }
   local cmd is (max(-PT_RATE, min(PT_RATE, err / PT_TAU)) + rate) / PT_BAND.
-  if abs(cmd) < 0.03 { return 0. }
+  if abs(cmd) < PT_DEAD { return 0. }
   return max(-1, min(1, cmd)).
 }
 function pointStep {

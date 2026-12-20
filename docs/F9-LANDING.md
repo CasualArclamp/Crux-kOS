@@ -97,6 +97,13 @@ sign of the fins one time. If the error grows again, the RCS steers.
 The RCS pushes the propellant down before an ignition only if the propellant
 is not stable.
 
+The RCS uses much nitrogen on this large stage. Thus:
+
+- The flip is fast, at 8° each second. The turn after the boostback burn is slow, at 2.5° each second.
+- The RCS gives no thrust for a small rate error.
+- The RCS is off in a burn. The engine gimbal steers.
+- With no thrust, the long prediction runs one time each second. The RCS controller then runs many times each second.
+
 In the coast, while the booster climbs, the top points against the horizontal
 velocity. That direction is almost fixed, thus the RCS uses little nitrogen.
 After the highest point, the top follows the retrograde direction.

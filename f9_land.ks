@@ -32,6 +32,9 @@ local FLIP_WAIT is 3.             // s after the separation: start of the flip
 // kOS cannot catch that error, thus the default is false.
 local USE_SMARTASS is false.
 local FLIP_RATE is 8.             // deg/s: turn rate of the flip and of the coast
+local COAST_RATE is 2.5.           // deg/s: turn rate after the boostback burn; a slow turn uses little nitrogen
+local RCS_BAND is 1.5.             // deg/s: rate error that gives full RCS thrust
+local RCS_DEAD is 0.12.            // no RCS thrust below this part of full thrust
 local FLIP_TAU is 6.              // s: approach time constant (larger = softer stop)
 local BB_IGNITE_ANGLE is 30.      // deg: boostback ignition inside this pointing error
 local BB_SKIP_DIST is 10000.      // m: no boostback if the impact error is smaller
@@ -90,6 +93,8 @@ local bbFile is "".
 local bbT is 0.
 local hStop is 99999.
 local entryDone is false.
+local errC is V(0, 0, 0).
+local errCT is 0.
 local finOn is false.
 local finSign is -1.              // the stage flies engines first, thus the fins work in reverse
 local finFlips is 0.
@@ -413,6 +418,16 @@ function landStopHeight {
     set tS to tS + dtS.
   }
   return hS.
+}
+function landErrSlow {
+  // landErr() is a long calculation. With no thrust, one result each second is
+  // sufficient, and the RCS controller then runs many times each second.
+  // A slow control loop makes the RCS fire against itself.
+  if time:seconds - errCT > 1 {
+    set errC to landErr().
+    set errCT to time:seconds.
+  }
+  return errC.
 }
 function dragUpdate {
   // Deceleration by the air, m/s2, from the change of the velocity.
@@ -741,6 +756,8 @@ if go {
   // With thrust, the kOS steering and the engine gimbal do it.
   set PT_RATE to FLIP_RATE.
   set PT_TAU to FLIP_TAU.
+  set PT_BAND to RCS_BAND.
+  set PT_DEAD to RCS_DEAD.
   pointInit().
   for e in engs { if e:ignition { e:shutdown(). } }
   until time:seconds - tSep > FLIP_WAIT {
@@ -756,7 +773,7 @@ if go {
     set steerVec to unit(ev).
     local tF is time:seconds.
     until vang(ship:facing:vector, steerVec) < BB_IGNITE_ANGLE or time:seconds - tF > 60 {
-      set ev to landErr().
+      set ev to landErrSlow().
       if ev:mag > 1 { set steerVec to unit(ev). }
       steerTick(false).
       if time:seconds - bbT >= BB_PERIOD {
@@ -773,6 +790,7 @@ if go {
     }
     dispPhase("BOOSTBACK BURN").
     ignite(burnEngs, 1).
+    rcs off.
     local tIgn is time:seconds.
     evt("Boostback ignition. Impact error " + round(ev:mag / 1000) + " km.").
     local err0 is ev.
@@ -814,12 +832,14 @@ if go {
   if doPartEvent("gridfin", "deploy fin") = 0 { brakes on. }
   evt("Grid fins out.").
   dispPhase("COAST").
+  rcs on.
+  set PT_RATE to COAST_RATE.
   if not mjOn { pointInit(). }
   until ship:altitude < ENTRY_ALT and ship:verticalspeed < 0 {
     set steerVec to coastAim().
     steerTick(false).
     focusCheck().
-    showErr(landErr()).
+    showErr(landErrSlow()).
     wait 0.
   }
 
@@ -832,6 +852,7 @@ if go {
       lock steering to lookdirup(steerVec, ship:facing:topvector).
     }
     ignite(burnEngs, 1).
+    rcs off.
     local tE is time:seconds.
     evt("Entry burn at " + round(ship:altitude / 1000) + " km, " + round(ship:velocity:surface:mag) + " m/s.").
     until ship:velocity:surface:mag < ENTRY_END_SPEED or time:seconds - tE > ENTRY_MAX_TIME or propT() < ENTRY_MIN_PROP {
@@ -855,6 +876,8 @@ if go {
 
   // ---------------- aerodynamic descent ----------------
   dispPhase("AERODYNAMIC DESCENT").
+  if not finOn { rcs on. }
+  set PT_RATE to 4.
   if not mjOn { pointInit(). }
   set bnd to ship:bounds.
   local tChk is 0.
@@ -890,6 +913,7 @@ if go {
   }
   set thr to lever(LAND_PLAN).
   ctrEng:activate().
+  rcs off.
   local tL is time:seconds.
   local legsOut is false.
   local tLegs is 0.
