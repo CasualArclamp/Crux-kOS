@@ -35,7 +35,7 @@ local FLIP_RATE is 8.             // deg/s: turn rate of the flip and of the coa
 local COAST_RATE is 2.5.           // deg/s: turn rate after the boostback burn; a slow turn uses little nitrogen
 local RCS_BAND is 1.5.             // deg/s: rate error that gives full RCS thrust
 local RCS_DEAD is 0.12.            // no RCS thrust below this part of full thrust
-local FLIP_TAU is 6.              // s: approach time constant (larger = softer stop)
+local FLIP_TAU is 8.              // s: approach time constant (larger = softer stop)
 local BB_IGNITE_ANGLE is 30.      // deg: boostback ignition inside this pointing error
 local BB_SKIP_DIST is 10000.      // m: no boostback if the impact error is smaller
 local BB_FINE_DIST is 15000.      // m: one engine at minimum thrust inside this error
@@ -96,6 +96,10 @@ local entryDone is false.
 local errC is V(0, 0, 0).
 local errCT is 0.
 local simReach is 0.
+local rcPrevT is 0.
+local rcF is V(0, 0, 0).
+local rcU is V(0, 0, 0).
+local rcW is list(0, 0, 0).
 local finOn is false.
 local finSign is 1.               // the third flight: the normal sign is correct
 local finFlips is 0.
@@ -552,6 +556,75 @@ function finSteer {
     set finChkErr to errNow.
   }
 }
+function rcCmd {
+  // control command with a dead band
+  parameter x.
+  if abs(x) < PT_DEAD { return 0. }
+  return clampN(x, -1, 1).
+}
+function rcsStep {
+  // RCS controller of the booster. It turns the top to "aim" on the shortest
+  // way, at PT_RATE or less, and it stops the roll.
+  // The turn rates come from the movement of the body axes between two calls:
+  //   rcW[0] top of the nose moves to the top side   (pitch up),   deg/s
+  //   rcW[1] the nose moves to the right side        (yaw right),  deg/s
+  //   rcW[2] the top side moves to the right side    (roll right), deg/s
+  // The controller of lib_point.ks cannot measure the roll rate here. On the
+  // fourth flight the stage rolled at 77 deg/s and did not find the target.
+  parameter aim.
+  local fc is ship:facing.
+  local fv is fc:vector.
+  local tp is fc:topvector.
+  local st is fc:starvector.
+  local tNow is time:seconds.
+  local dt is tNow - rcPrevT.
+  if rcPrevT > 0 and dt <= 0 { return. }
+  if rcPrevT > 0 and dt < 0.5 {
+    local dF is (fv - rcF) / dt.
+    local dU is (tp - rcU) / dt.
+    local kk is constant:radtodeg.
+    set rcW[0] to 0.5 * rcW[0] + 0.5 * vdot(dF, tp) * kk.
+    set rcW[1] to 0.5 * rcW[1] + 0.5 * vdot(dF, st) * kk.
+    set rcW[2] to 0.5 * rcW[2] + 0.5 * vdot(dU, st) * kk.
+  } else {
+    set rcW to list(0, 0, 0).
+  }
+  set rcPrevT to tNow.
+  set rcF to fv.
+  set rcU to tp.
+
+  local tv is aim:normalized.
+  local ang is vang(fv, tv).
+  local ex is vdot(tv, st).
+  local ey is vdot(tv, tp).
+  local sn is sqrt(ex * ex + ey * ey).
+  if ang > 90 and sn < 0.05 {
+    // the aim is directly behind: turn through the sky
+    set ex to vdot(ship:up:vector, st).
+    set ey to vdot(ship:up:vector, tp).
+    set sn to sqrt(ex * ex + ey * ey).
+    if sn < 0.05 {
+      set ex to 0.
+      set ey to 1.
+      set sn to 1.
+    }
+  }
+  local wd is min(PT_RATE, ang / PT_TAU).
+  if sn < 0.000001 {
+    set wd to 0.
+    set sn to 1.
+  }
+  // quiet hold
+  if ang < 0.3 and abs(rcW[0]) < 0.03 and abs(rcW[1]) < 0.03 and abs(rcW[2]) < 0.05 {
+    set ship:control:pitch to 0.
+    set ship:control:yaw to 0.
+    set ship:control:roll to 0.
+    return.
+  }
+  set ship:control:pitch to rcCmd((wd * ey / sn - rcW[0]) / PT_BAND).
+  set ship:control:yaw to rcCmd((wd * ex / sn - rcW[1]) / PT_BAND).
+  set ship:control:roll to rcCmd(-rcW[2] / PT_BAND).
+}
 function steerTick {
   // Call it in each loop. burn = true while the engines burn.
   // Order: Smart A.S.S., or else the kOS steering in a burn and the own RCS controller in a coast.
@@ -562,7 +635,7 @@ function steerTick {
     return.
   }
   if not burn {
-    pointStep(overTop(steerVec), ship:facing:topvector).
+    rcsStep(overTop(steerVec)).
     finSteer().
   }
 }

@@ -85,7 +85,7 @@ You can set a different point in two ways:
 |---|---|
 | `USE_SMARTASS` is true and the booster is the active vessel | MechJeb Smart A.S.S., in surface mode with heading and pitch |
 | If not, in a burn | kOS steering with the engine gimbal |
-| If not, with no thrust | RCS controller of `lib_point.ks` |
+| If not, with no thrust | RCS controller `rcsStep` in `f9_land.ks` |
 
 A large turn with no thrust goes with the top through the sky. Above 60° of
 error, the aim moves to the up direction.
@@ -287,6 +287,22 @@ Corrections after that flight:
 - The black box records the direction to the landing point.
 
 These corrections are not flown.
+
+## Fourth flight
+
+The flip and the boostback burn were correct. In the coast, the booster
+rolled at 77° each second and did not find the target. It used the nitrogen
+tank three times.
+
+The cause was the RCS controller of `lib_point.ks`. In this script it had no
+roll reference, thus it did not see the roll and did not stop it. Its pitch
+and yaw rates were then wrong.
+
+Correction: `f9_land.ks` has its own controller, `rcsStep`. It measures the
+three turn rates from the movement of the body axes, turns on the shortest
+way and stops the roll. A small simulation of the control law gives a
+correct 180° turn, also with a start roll of 20° each second. It is not
+flown.
 
 ## Known risks
 
