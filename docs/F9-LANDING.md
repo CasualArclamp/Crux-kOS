@@ -362,6 +362,21 @@ and the result is the same as on the fifth flight.
 The two flights agree. If the next flight shows the same change of the
 predicted error at the entry burn, the correction does not work.
 
+## Roll with the grid fins
+
+The video of the sixth flight shows that the booster rolls while the grid
+fins steer, before the landing burn. The black box did not record roll, thus
+the roll rate is not known.
+
+The probable cause is the roll command. The fins got the command of the RCS,
+which gives the full angle at a roll rate of 1.5° each second.
+
+Corrections, not flown:
+
+- The fins get a small roll command: full angle at 12° each second, with a limit of 0.4.
+- If the roll rate increases against the command, the script changes the roll sign one time. If it increases again, the roll command is zero.
+- The black box records `roll_rate` and `roll_cmd`.
+
 ## Propellant budget
 
 The tool `tools/f9_budget.py` collates the black box files. These are the four

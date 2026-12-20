@@ -53,7 +53,9 @@ local RESIDUAL_T is 6.            // t: propellant that the engines cannot use, 
 local ENTRY_TILT is 6.            // deg: largest steering angle in the entry burn
 local FIN_Q_ON is 3.              // kPa: above this dynamic pressure the grid fins steer and the RCS is off
 local FIN_Q_OFF is 1.5.           // kPa: below this the RCS steers again
-local FIN_GAIN is 0.6.            // part of the full fin angle that the controller can command
+local FIN_GAIN is 0.6.
+local FIN_ROLL_BAND is 12.        // deg/s: roll rate that gives the full fin angle. The RCS band was too small for the fins.
+local FIN_ROLL_MAX is 0.4.        // largest roll command to the fins            // part of the full fin angle that the controller can command
 local AERO_AOA is 10.             // deg: largest angle of attack in the descent
 local AERO_GAIN_DIST is 500.     // m: error that gives the largest angle of attack
 local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
@@ -106,6 +108,10 @@ local rcW is list(0, 0, 0).
 local finOn is false.
 local finSign is 1.               // the third flight: the normal sign is correct
 local finFlips is 0.
+local finRollSign is 1.           // not known: the black box had no roll data until the sixth flight
+local finRollFlips is 0.
+local finRollT is 0.
+local finRollRef is 0.
 local finFail is false.
 local finChkT is 0.
 local finChkErr is 0.
@@ -537,6 +543,8 @@ function finSteer {
       rcs off.
       set finChkT to time:seconds.
       set finChkErr to errNow.
+      set finRollT to time:seconds.
+      set finRollRef to abs(rcW[2]).
       evt("Grid fins steer. RCS off.").
     }
     return.
@@ -548,7 +556,26 @@ function finSteer {
   }
   set ship:control:pitch to finSign * FIN_GAIN * ship:control:pitch.
   set ship:control:yaw to finSign * FIN_GAIN * ship:control:yaw.
-  set ship:control:roll to finSign * FIN_GAIN * ship:control:roll.
+  // Roll: a small command against the measured roll rate. The RCS command is
+  // too strong for the fins: on the sixth flight the booster rolled before
+  // the landing burn.
+  set ship:control:roll to finRollSign * max(-FIN_ROLL_MAX, min(FIN_ROLL_MAX, -rcW[2] / FIN_ROLL_BAND)).
+  if time:seconds - finRollT > 2 {
+    local rr is abs(rcW[2]).
+    if finRollSign <> 0 and rr > 6 and rr > finRollRef + 3 {
+      // The roll rate grows against the command: the sign is wrong.
+      if finRollFlips = 0 {
+        set finRollFlips to 1.
+        set finRollSign to -finRollSign.
+        evt("Grid fins: roll sign changed at " + round(rcW[2], 1) + " deg/s.").
+      } else {
+        set finRollSign to 0.
+        evt("Grid fins: no roll command.").
+      }
+    }
+    set finRollT to time:seconds.
+    set finRollRef to rr.
+  }
   if time:seconds - finChkT > 4 {
     if errNow > 8 and errNow > finChkErr + 3 {
       if finFlips = 0 {
@@ -666,7 +693,7 @@ function bbStart {
   if not BLACK_BOX or not homeconnection:isconnected { return. }
   if not exists("0:/logs") { createdir("0:/logs"). }
   set bbFile to "0:/logs/f9_booster_" + round(time:seconds) + ".csv".
-  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,stop_h,fin,rcs_gas,tgt_north,tgt_east,event" to bbFile.
+  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,stop_h,fin,rcs_gas,tgt_north,tgt_east,roll_rate,roll_cmd,event" to bbFile.
 }
 function bbRow {
   parameter errM, txt.
@@ -684,7 +711,7 @@ function bbRow {
     + "," + round(90 - vang(ship:up:vector, ship:facing:vector), 1) + "," + round(hdg, 1)
     + "," + round(vang(ship:facing:vector, steerVec), 1) + "," + round(ship:mass, 2) + "," + round(propT(), 2)
     + "," + round(engThrust()) + "," + round(thr, 2) + "," + round(ship:q * constant:atmtokpa, 2)
-    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + round(hStop) + "," + finTxt + "," + round(gasNow()) + "," + round(vdot(tgtVec(), ship:north:vector)) + "," + round(vdot(tgtVec(), east)) + "," + txt to bbFile.
+    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + round(hStop) + "," + finTxt + "," + round(gasNow()) + "," + round(vdot(tgtVec(), ship:north:vector)) + "," + round(vdot(tgtVec(), east)) + "," + round(rcW[2], 1) + "," + round(ship:control:roll, 2) + "," + txt to bbFile.
 }
 function evt {
   // event: to the display and to the black box
