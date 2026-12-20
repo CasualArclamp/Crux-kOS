@@ -17,6 +17,9 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | Flight display | Correct |
 | RCS controller in the coast | No overshoot |
 | Fairing release at 95 km | Correct |
+| Stage 1 cut-off with a propellant reserve of 20% | Correct |
+| Fairing release for a fairing part with its own decoupler | Correct |
+| Falcon 9 boostback burn | Impact error 0.4 km at the cut-off |
 
 ## Not flown
 
@@ -32,9 +35,8 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | Warp when the stage is still | The first limit was too strict. The new limit is not flown. |
 | Stage computer off after the release | New. |
 | Four boosters | Two boosters use the same logic. |
-| Stage 1 cut-off with a propellant reserve | New. |
-| Falcon 9 booster landing | Flown to the boostback ignition: cut-off at 20%, separation, vessel change and ignition were correct. The flip took 41 s. The steps after that are not flown. |
-| Fairing release for a fairing part with its own decoupler | New. |
+| Falcon 9 booster landing | One flight to the sea, 10.5 km short. Refer to [Falcon 9 booster landing](F9-LANDING.md). The corrections after that flight are not flown. |
+| Steeper ascent with a stage 1 reserve | New. |
 
 ## Known limits
 

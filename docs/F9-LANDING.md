@@ -3,7 +3,8 @@
 The scripts fly a two-stage rocket from the pad. Stage 1 comes back to the
 launch site and lands. They are made for the `Falcon9-PEKKA` craft.
 
-No part of this document is flown yet. Refer to [Test status](STATUS.md).
+One flight is complete. Refer to [First flight](#first-flight) and to
+[Test status](STATUS.md).
 
 ## Files
 
@@ -33,7 +34,7 @@ Each stage must have its own kOS processor. The PEKKA stages have one.
 | Ascent | Stage 2 | `launch.ks` flies the pitch program with the nine engines. |
 | Cut-off | Stage 2 | The engines stop when 20% of the stage 1 propellant remains. |
 | Separation | Stage 2 | Stage 2 separates, does the ullage and starts its engine. |
-| Flip | Stage 1 | After 3 s, the booster turns to the launch site with RCS, at 8° each second. |
+| Flip | Stage 1 | After 3 s, the booster turns to the launch site with RCS. |
 | Boostback burn | Stage 1 | Three engines burn until the impact point is at the landing point. |
 | Vessel change | Stage 1 | After 20 s, the booster becomes the active vessel. |
 | Coast | Stage 1 | The grid fins come out. The booster points engines first. |
@@ -77,23 +78,42 @@ You can set a different point in two ways:
 - Change `LAND_NORTH` and `LAND_EAST` in `f9_land.ks`.
 - Put a landed vessel with the name `LZ-1` at the point.
 
+## Steering
+
+| Condition | Steering |
+|---|---|
+| The booster is the active vessel and the addon `kOS.MechJeb2.Addon` is installed | MechJeb Smart A.S.S., in surface mode with heading and pitch |
+| If not, in a burn | kOS steering with the engine gimbal |
+| If not, with no thrust | RCS controller of `lib_point.ks` |
+
+The kOS steering overshoots with RCS only. Thus the script does not use it
+in a coast.
+
 ## Guidance
 
 | Phase | Method |
 |---|---|
-| Boostback burn | The script calculates the impact point of the path with no atmosphere. It includes the rotation of the planet. The thrust points along the horizontal error. |
+| Boostback burn | The script predicts the landing point. The thrust points along the horizontal error. |
 | Boostback end | Below an error of 15 km, one engine burns at minimum thrust. The cut-off is at the smallest error. |
-| Entry burn | The top points against the velocity. A tilt of 6° or less moves the impact point. |
-| Descent | The prediction keeps the speed and lets gravity turn the path. The top tilts away from the landing point by 10° or less, because the air pushes the stage to the opposite side. |
-| Landing burn | Constant deceleration to zero speed at the ground. The script calculates the necessary thrust from the speed and the height. |
+| Entry burn | The top points against the velocity. A tilt of 6° or less moves the landing point. |
+| Descent | The top tilts away from the landing point by 10° or less, because the air pushes the stage to the opposite side. |
+| Landing burn | Constant deceleration to zero speed at the ground. The script calculates the necessary thrust from the speed, the height and the drag. |
 | Last 150 m | The top points up. A small tilt stops the horizontal speed. |
 
-The aim point of the two burns is behind the landing point, because drag
-makes the path shorter. The values are `BB_OVERSHOOT` and `ENTRY_OVERSHOOT`.
+The prediction of the landing point has three parts:
+
+1. The path with no atmosphere to the altitude of the entry burn.
+2. The entry burn against the velocity, down to `ENTRY_END_SPEED`.
+3. A fall with no thrust. The speed stays and gravity turns the path down.
+
+It includes the rotation of the planet.
+
+The landing burn starts late, because the air slows the booster to about
+250 m/s near the ground. The script measures the drag from the change of the
+velocity. One third of the drag at the ignition counts as help in the burn.
 
 The engine cannot hold a hover. The minimum thrust of one engine is more than
-the weight of an empty booster. Thus the landing burn starts late and ends at
-the ground.
+the weight of an empty booster. Thus the landing burn ends at the ground.
 
 ## Settings
 
@@ -106,8 +126,12 @@ The values are at the top of `f9_land.ks` and `f9_orbit.ks`.
 | `LAND_NORTH`, `LAND_EAST` | 400, 0 | Landing point from the pad, m |
 | `FOCUS_DELAY` | 20 | Time from the separation to the vessel change, s |
 | `FLIP_RATE` | 8 | Turn rate of the flip and of the coast, deg/s |
-| `BB_OVERSHOOT` | 3000 | Aim point behind the landing point in the boostback, m |
-| `BB_MIN_PROP` | 20 | Boostback cut-off at this propellant mass, t |
+| `USE_SMARTASS` | true | Steering with MechJeb Smart A.S.S. |
+| `BLACK_BOX` | true | Flight record in a CSV file |
+| `BB_MIN_PROP` | 16 | Boostback cut-off at this usable propellant mass, t |
+| `RESIDUAL_T` | 6 | Propellant that the engines cannot use, t |
+| `ENTRY_DECEL` | 55 | Mean deceleration of the entry burn, for the prediction, m/s² |
+| `LAND_MAX_ALT` | 12000 | No landing burn above this height, m |
 | `ENTRY_ALT` | 55000 | Start of the entry burn, m |
 | `ENTRY_END_SPEED` | 600 | End of the entry burn, m/s |
 | `AERO_AOA` | 10 | Largest angle of attack in the descent, deg |
@@ -118,26 +142,57 @@ The values are at the top of `f9_land.ks` and `f9_orbit.ks`.
 In `launch.ks`, the same cut-off is the question "Stage 1 propellant to keep
 for a landing". The preset key is `reserve`.
 
-## Messages that help with the adjustment
+## Black box
 
-The event list shows the error at each step:
+The booster writes a record to `Ships/Script/logs/f9_booster_<time>.csv`,
+two lines each second. Each event of the event list is also a line.
 
-- "Boostback cut-off. Impact error ... km."
-- "Entry burn complete at ... km, ... m/s."
-- "Landing burn at ... m, ... m/s, ... m error."
-- "Engine cut-off at ... m/s. Distance to the landing point ... m."
+The columns are: time from the separation, phase, altitude, radar height,
+vertical speed, horizontal speed, speed, pitch, heading, pointing error,
+mass, usable propellant, thrust, throttle lever, dynamic pressure, drag
+deceleration, landing point error, distance to the landing point, Smart
+A.S.S. flag and event.
+
+The record needs a radio link to the archive.
+
+## Adjustment
 
 | Symptom | Change |
 |---|---|
-| The booster lands short of the point | Increase `BB_OVERSHOOT`. |
-| The booster flies past the point | Decrease `BB_OVERSHOOT`. |
+| The booster lands short of the point | Decrease `ENTRY_DECEL` or increase `AERO_TAU_SPEED`. |
+| The booster flies past the point | Increase `ENTRY_DECEL` or decrease `AERO_TAU_SPEED`. |
 | The booster has no propellant for the landing | Increase `RESERVE_PCT`. |
-| The booster hits the ground with speed | Increase `LAND_LEAD` or decrease `LAND_PLAN`. |
-| The booster stops above the ground | Decrease `LAND_LEAD`. |
+| The booster hits the ground with speed | Increase `LAND_LEAD` or decrease `LAND_DRAG_PART`. |
+| The booster stops above the ground | Decrease `LAND_LEAD` or increase `LAND_DRAG_PART`. |
 | The booster breaks up in the descent | Decrease `ENTRY_END_SPEED` or `AERO_AOA`. |
+
+## First flight
+
+The first flight was with the first version of the script.
+
+| Step | Result |
+|---|---|
+| Stage 1 cut-off at 20% | Correct, at 55 km and 2,153 m/s |
+| Separation, fairing release, vessel change | Correct |
+| Flip with the kOS steering | 41 s, too slow |
+| Boostback burn | 78 s. Impact error 0.4 km at the cut-off. |
+| Coast with the kOS steering | Overshoot of the RCS |
+| Entry burn | From 1,453 m/s at 53 km to 599 m/s at 41 km |
+| Landing burn | It started at 20 km, much too early. The usable propellant was empty at 700 m. |
+| End | The booster fell into the sea, 10.5 km short of the landing point. |
+
+Corrections after that flight:
+
+- The landing burn uses the drag and starts below 12 km.
+- The prediction includes the entry burn. That burn made the path 10 km shorter than the first prediction.
+- The propellant values subtract the part that the engines cannot use.
+- The ascent is steeper when stage 1 keeps a reserve.
+- Smart A.S.S. or the RCS controller replaces the kOS steering in a coast.
+
+These corrections are not flown.
 
 ## Known risks
 
 - The engines have a limited number of ignitions. The centre engine uses four.
 - TestFlight can cause an ignition failure. If the centre engine does not start in the landing burn, the script starts the two side engines.
-- The flip uses the RCS controller of `lib_point.ks`. Change `FLIP_RATE` for a faster or slower flip.
+- RealFuels keeps about 1% of the propellant as a residual. The engines stop before the tanks are empty.

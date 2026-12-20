@@ -9,6 +9,10 @@
 //   5. Aerodynamic descent with steering to the landing point.
 //   6. Landing burn with the centre engine, landing legs, touchdown.
 //
+// Steering: MechJeb Smart A.S.S. when the booster is the active vessel and the addon
+// kOS.MechJeb2.Addon is installed. If not, the kOS steering in a burn and the RCS
+// controller of lib_point.ks in a coast.
+//
 // Use:  runpath("0:/f9_land.ks", 1).   1 = the booster becomes the active vessel
 // Documents: docs/F9-LANDING.md in the repository.
 // Licence: GPL-3.0-or-later.
@@ -23,24 +27,30 @@ local LAND_EAST is 0.             // m: landing point, east of the pad
 local LAND_VESSEL is "LZ-1".      // a landed vessel with this name is the landing point
 local FOCUS_DELAY is 20.          // s after the separation: the booster becomes the active vessel
 local FLIP_WAIT is 3.             // s after the separation: start of the flip
+local USE_SMARTASS is true.        // MechJeb Smart A.S.S. steers when the booster is the active vessel
 local FLIP_RATE is 8.             // deg/s: turn rate of the flip and of the coast
 local FLIP_TAU is 6.              // s: approach time constant (larger = softer stop)
 local BB_IGNITE_ANGLE is 30.      // deg: boostback ignition inside this pointing error
 local BB_SKIP_DIST is 10000.      // m: no boostback if the impact error is smaller
-local BB_OVERSHOOT is 3000.       // m: the vacuum impact point is this far behind the landing point
 local BB_FINE_DIST is 15000.      // m: one engine at minimum thrust inside this error
 local BB_DONE is 400.             // m: boostback cut-off inside this error
-local BB_MIN_PROP is 20.          // t: boostback cut-off at this propellant mass
+local BB_MIN_PROP is 16.          // t: boostback cut-off at this propellant mass
 local ENTRY_ALT is 55000.         // m: start of the entry burn
 local ENTRY_END_SPEED is 600.     // m/s: end of the entry burn
 local ENTRY_MAX_TIME is 25.       // s: longest entry burn
-local ENTRY_MIN_PROP is 10.       // t: entry burn cut-off at this propellant mass
-local ENTRY_OVERSHOOT is 1000.    // m: same as BB_OVERSHOOT, for the entry burn
+local ENTRY_MIN_PROP is 6.        // t: entry burn cut-off at this propellant mass
+local ENTRY_DECEL is 55.          // m/s2: mean deceleration of the entry burn, for the prediction
+local AERO_TAU_SPEED is 750.      // m/s: lowest speed in the path-turn estimate of the descent
+local BLACK_BOX is true.           // record the flight in 0:/logs/f9_booster_<time>.csv
+local BB_PERIOD is 0.5.           // s: time between two records
+local RESIDUAL_T is 6.            // t: propellant that the engines cannot use, with the nitrogen
 local ENTRY_TILT is 6.            // deg: largest steering angle in the entry burn
 local AERO_AOA is 10.             // deg: largest angle of attack in the descent
 local AERO_GAIN_DIST is 1500.     // m: error that gives the largest angle of attack
 local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_LEAD is 2.0.           // s: ignition lead for the engine start
+local LAND_MAX_ALT is 12000.      // m above the landing point: no landing burn above this
+local LAND_DRAG_PART is 0.33.     // part of the drag at the ignition that helps in the landing burn
 local LAND_TILT is 6.             // deg: largest steering angle in the landing burn
 local LEG_ALT is 400.             // m above the ground: landing legs out
 local TOUCHDOWN_SPEED is 1.5.     // m/s: descent rate in the last metres
@@ -65,6 +75,14 @@ local focusDone is takeFocus = 0.
 local vacOk is false.
 local bnd is 0.
 local go is true.
+local mjOn is false.
+local mjHdg is -999.
+local mjPit is -999.
+local dragA is 0.
+local dragV is V(0, 0, 0).
+local dragT is 0.
+local bbFile is "".
+local bbT is 0.
 
 // ---------------- helper functions ----------------
 function clampN {
@@ -88,7 +106,8 @@ function retro {
   return -vs:normalized.
 }
 function propT {
-  return ship:mass - ship:drymass.
+  // usable propellant, t
+  return max(0, ship:mass - ship:drymass - RESIDUAL_T).
 }
 function stackAttached {
   return ship:modulesnamed("kOSProcessor"):length > 1.
@@ -190,7 +209,7 @@ function ignite {
     for e in es { if e:fuelstability < 0.98 { set stable to false. } }
     wait 0.1.
   }
-  if not stable { dispLog("WARNING: the propellant is not stable at the ignition."). }
+  if not stable { evt("WARNING: the propellant is not stable at the ignition."). }
   set thr to lever(frac).
   for e in es { if not e:ignition { e:activate(). } }
   set t0 to time:seconds.
@@ -219,67 +238,201 @@ function focusCheck {
   if focusDone { return. }
   if ag10 {
     set focusDone to true.
-    dispLog("Action group 10 is on: no vessel change.").
+    evt("Action group 10 is on: no vessel change.").
     return.
   }
   if time:seconds - tSep > FOCUS_DELAY {
     set focusDone to true.
     if not (kuniverse:activevessel = ship) {
       kuniverse:forcesetactivevessel(ship).
-      dispLog("The booster is now the active vessel.").
+      evt("The booster is now the active vessel.").
     }
   }
 }
-function vacImpactVec {
-  // Vector from the stage to the point where the path with no atmosphere
-  // crosses the altitude of the landing point. It includes the planet rotation.
-  local rT is body:radius + tgtAlt.
-  local t0 is time:seconds.
-  local tLo is t0.
-  if ship:verticalspeed > 0 and ship:orbit:eccentricity < 1 { set tLo to t0 + eta:apoapsis. }
-  local tHi is tLo + 20.
-  local n is 0.
-  until (positionat(ship, tHi) - body:position):mag < rT or n >= 60 {
-    set tLo to tHi.
-    set tHi to tHi + 20.
-    set n to n + 1.
-  }
-  if n >= 60 {
-    set vacOk to false.
-    return V(0, 0, 0).
-  }
-  from { local i is 0. } until i >= 10 step { set i to i + 1. } do {
-    local mid is (tLo + tHi) / 2.
-    if (positionat(ship, mid) - body:position):mag < rT { set tHi to mid. } else { set tLo to mid. }
-  }
-  local tI is (tLo + tHi) / 2.
-  local gp is body:geopositionof(positionat(ship, tI)).
-  local lngI is gp:lng - 360 * (tI - t0) / body:rotationperiod.
-  until lngI > -180 { set lngI to lngI + 360. }
-  set vacOk to true.
-  return latlng(gp:lat, lngI):altitudeposition(tgtAlt).
+function unpoweredReach {
+  // Horizontal distance of a fall with no thrust: the speed stays, gravity turns the path.
+  parameter spd, vDown, vHor, hFall.
+  local tFall is max(0, hFall) / max(1, vDown).
+  local tau is max(AERO_TAU_SPEED, spd) / 9.81.
+  return vHor * tau * (1 - constant:e ^ (-tFall / tau)).
 }
-function vacErr {
-  // Horizontal vector from the vacuum impact point to the aim point.
-  // The aim point is behind the landing point, because drag makes the path shorter.
-  parameter over.
-  local tv is tgtVec().
-  local imp is vacImpactVec().
-  if not vacOk { return horiz(tv). }
-  return horiz(tv + unit(horiz(tv)) * over - imp).
+function landErr {
+  // Horizontal vector from the predicted landing point to the landing point.
+  // The prediction has three parts:
+  //   1. the path with no atmosphere to the entry burn altitude,
+  //   2. the entry burn against the velocity, down to ENTRY_END_SPEED,
+  //   3. a fall with no thrust.
+  // It includes the rotation of the planet.
+  local t0 is time:seconds.
+  local tE is t0.
+  local rE is body:radius + ENTRY_ALT.
+  local future is false.
+  if ship:altitude > ENTRY_ALT {
+    local tLo is t0.
+    if ship:verticalspeed > 0 and ship:orbit:eccentricity < 1 { set tLo to t0 + eta:apoapsis. }
+    local tHi is tLo + 20.
+    local n is 0.
+    until (positionat(ship, tHi) - body:position):mag < rE or n >= 60 {
+      set tLo to tHi.
+      set tHi to tHi + 20.
+      set n to n + 1.
+    }
+    if n >= 60 {
+      set vacOk to false.
+      return horiz(tgtVec()).
+    }
+    from { local i is 0. } until i >= 10 step { set i to i + 1. } do {
+      local mid is (tLo + tHi) / 2.
+      if (positionat(ship, mid) - body:position):mag < rE { set tHi to mid. } else { set tLo to mid. }
+    }
+    set tE to (tLo + tHi) / 2.
+    set future to true.
+  }
+  set vacOk to true.
+  // state at the entry point, with the velocity against the surface
+  local pE is V(0, 0, 0).
+  local vS is ship:velocity:surface.
+  if future {
+    set pE to positionat(ship, tE).
+    set vS to velocityat(ship, tE):orbit - vcrs(body:angularvel, pE - body:position).
+  }
+  local rVec is pE - body:position.
+  local upE is rVec:normalized.
+  local s0 is max(1, vS:mag).
+  local dirV is vS / s0.
+  local sinG is max(0.05, -vdot(dirV, upE)).
+  local cosG is vxcl(upE, dirV):mag.
+  local horDir is unit(vxcl(upE, dirV)).
+  // entry burn
+  local s1 is s0.
+  local tB is 0.
+  local dB is 0.
+  local hB is rVec:mag - body:radius.
+  if s0 > ENTRY_END_SPEED and hB > ENTRY_ALT - 15000 {
+    set s1 to ENTRY_END_SPEED.
+    set tB to (s0 - s1) / ENTRY_DECEL.
+    set dB to (s0 + s1) / 2 * tB.
+    set hB to hB - dB * sinG.
+  }
+  // fall with no thrust
+  local hFall is hB - tgtAlt.
+  local reach is unpoweredReach(s1, s1 * sinG, s1 * cosG, hFall).
+  local tL is tE - t0 + tB + hFall / max(1, s1 * sinG).
+  local pL is pE + horDir * (dB * cosG + reach).
+  local gp is body:geopositionof(pL).
+  local lngL is gp:lng - 360 * tL / body:rotationperiod.
+  until lngL > -180 { set lngL to lngL + 360. }
+  return horiz(tgtVec() - latlng(gp:lat, lngL):altitudeposition(tgtAlt)).
+}
+function dragUpdate {
+  // Deceleration by the air, m/s2, from the change of the velocity.
+  local tN is time:seconds.
+  if dragT > 0 and tN - dragT < 0.05 { return. }
+  local vN is ship:velocity:surface.
+  if dragT > 0 and tN - dragT < 2 {
+    local acc is (vN - dragV) / (tN - dragT) + ship:up:vector * 9.81 - ship:facing:vector * (engThrust() / ship:mass).
+    local dNow is 0.
+    if vN:mag > 1 { set dNow to max(0, -vdot(acc, vN:normalized)). }
+    set dragA to 0.8 * dragA + 0.2 * dNow.
+  }
+  set dragV to vN.
+  set dragT to tN.
 }
 function aeroErr {
   // Horizontal vector from the predicted landing point to the landing point.
   // Prediction with no thrust: the speed stays, gravity turns the path down.
   local vs is ship:velocity:surface.
-  local vd is max(1, -ship:verticalspeed).
-  local tFall is max(0, ship:altitude - tgtAlt) / vd.
-  local tau is max(50, vs:mag) / 9.81.
-  local reach is tau * (1 - constant:e ^ (-tFall / tau)).
-  return horiz(tgtVec()) - horiz(vs) * reach.
+  local vh is horiz(vs).
+  local reach is unpoweredReach(vs:mag, -ship:verticalspeed, vh:mag, ship:altitude - tgtAlt).
+  return horiz(tgtVec()) - unit(vh) * reach.
+}
+function mjTry {
+  // Give the steering to MechJeb Smart A.S.S. (addon kOS.MechJeb2.Addon).
+  // The addon commands the MechJeb of the active vessel, thus the booster must be that vessel.
+  if mjOn { return true. }
+  if not USE_SMARTASS { return false. }
+  if not (kuniverse:activevessel = ship) { return false. }
+  if not addons:hasaddon("MJ") { return false. }
+  if not addons:mj:available { return false. }
+  local sa is addons:mj:smartass.
+  if sa:otherusers or sa:techlocked or sa:controlsuspended { return false. }
+  unlock steering.
+  pointStop().
+  set mjOn to true.
+  set mjHdg to -999.
+  evt("Steering: MechJeb Smart A.S.S.").
+  return true.
+}
+function mjPoint {
+  // send the steering vector to Smart A.S.S. as surface heading and pitch
+  local pit is 90 - vang(ship:up:vector, steerVec).
+  local east is vcrs(ship:up:vector, ship:north:vector).
+  local hdg is arctan2(vdot(steerVec, east), vdot(steerVec, ship:north:vector)).
+  if hdg < 0 { set hdg to hdg + 360. }
+  // almost vertical: the heading has no meaning, keep the last one
+  if pit > 85 and mjHdg > -900 { set hdg to mjHdg. }
+  local sa is addons:mj:smartass.
+  if mjHdg < -900 {
+    sa:setsurface(hdg, pit, 0).
+    set sa:forceroll to false.
+    set mjHdg to hdg.
+    set mjPit to pit.
+  } else if abs(hdg - mjHdg) > 0.2 or abs(pit - mjPit) > 0.2 {
+    set sa:heading to hdg.
+    set sa:pitch to pit.
+    set mjHdg to hdg.
+    set mjPit to pit.
+  }
+}
+function steerTick {
+  // Call it in each loop. burn = true while the engines burn.
+  // Order: Smart A.S.S., or else the kOS steering in a burn and the own RCS controller in a coast.
+  parameter burn.
+  dragUpdate().
+  if mjTry() {
+    mjPoint().
+    return.
+  }
+  if not burn { pointStep(steerVec, ship:facing:topvector). }
+}
+function bbOk {
+  // the archive needs a radio link
+  return BLACK_BOX and bbFile:length > 0 and homeconnection:isconnected.
+}
+function bbStart {
+  if not BLACK_BOX or not homeconnection:isconnected { return. }
+  if not exists("0:/logs") { createdir("0:/logs"). }
+  set bbFile to "0:/logs/f9_booster_" + round(time:seconds) + ".csv".
+  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,event" to bbFile.
+}
+function bbRow {
+  parameter errM, txt.
+  if not bbOk() { return. }
+  local vs is ship:velocity:surface.
+  local east is vcrs(ship:up:vector, ship:north:vector).
+  local hdg is arctan2(vdot(ship:facing:vector, east), vdot(ship:facing:vector, ship:north:vector)).
+  if hdg < 0 { set hdg to hdg + 360. }
+  local mj is 0.
+  if mjOn { set mj to 1. }
+  log "" + round(time:seconds - tSep, 2) + "," + dispPhaseTxt + "," + round(ship:altitude) + "," + round(alt:radar)
+    + "," + round(ship:verticalspeed, 1) + "," + round(horiz(vs):mag, 1) + "," + round(vs:mag, 1)
+    + "," + round(90 - vang(ship:up:vector, ship:facing:vector), 1) + "," + round(hdg, 1)
+    + "," + round(vang(ship:facing:vector, steerVec), 1) + "," + round(ship:mass, 2) + "," + round(propT(), 2)
+    + "," + round(engThrust()) + "," + round(thr, 2) + "," + round(ship:q * constant:atmtokpa, 2)
+    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + txt to bbFile.
+}
+function evt {
+  // event: to the display and to the black box
+  parameter txt.
+  dispLog(txt).
+  bbRow(-1, txt:replace(",", ";")).
 }
 function showErr {
   parameter ev.
+  if time:seconds - bbT >= BB_PERIOD {
+    set bbT to time:seconds.
+    bbRow(ev:mag, "").
+  }
   dispSet("A", "TARGET " + round(horiz(tgtVec()):mag / 1000, 1) + " km").
   dispSet("B", "ERROR " + round(ev:mag / 1000, 2) + " km").
   dispDraw().
@@ -321,10 +474,11 @@ if go {
   set dispPlotVmax to 2500.
   set dispPlotAmax to 150000.
   dispInit("F9 BOOSTER").
+  bbStart().
   dispPhase("FLIP").
-  dispLog("Separation. Landing point at " + round(horiz(tgtVec()):mag / 1000) + " km.").
+  evt("Separation. Landing point at " + round(horiz(tgtVec()):mag / 1000) + " km.").
   if vdot(ship:facing:vector, ctrEng:position - core:part:position) > 0 {
-    dispLog("WARNING: the control point looks at the engines.").
+    evt("WARNING: the control point looks at the engines.").
   }
   sas off.
   rcs on.
@@ -336,38 +490,44 @@ if go {
   pointInit().
   for e in engs { if e:ignition { e:shutdown(). } }
   until time:seconds - tSep > FLIP_WAIT {
-    pointStep(steerVec, ship:facing:topvector).
+    steerTick(false).
     focusCheck().
     wait 0.
   }
-  pointInit().
+  if not mjOn { pointInit(). }
 
   // ---------------- boostback burn ----------------
-  local ev is vacErr(BB_OVERSHOOT).
+  local ev is landErr().
   if ev:mag > BB_SKIP_DIST and ship:altitude > ENTRY_ALT and propT() > BB_MIN_PROP {
     set steerVec to unit(ev).
     local tF is time:seconds.
     until vang(ship:facing:vector, steerVec) < BB_IGNITE_ANGLE or time:seconds - tF > 60 {
-      set ev to vacErr(BB_OVERSHOOT).
+      set ev to landErr().
       if ev:mag > 1 { set steerVec to unit(ev). }
-      pointStep(steerVec, ship:facing:topvector).
+      steerTick(false).
+      if time:seconds - bbT >= BB_PERIOD {
+        set bbT to time:seconds.
+        bbRow(ev:mag, "").
+      }
       dispSet("A", "ERROR " + round(ev:mag / 1000) + " km").
       dispSet("B", "POINT " + round(vang(ship:facing:vector, steerVec)) + " deg").
       dispDraw().
       focusCheck().
       wait 0.
     }
-    pointStop().
-    lock steering to lookdirup(steerVec, ship:facing:topvector).
+    if not mjTry() {
+      pointStop().
+      lock steering to lookdirup(steerVec, ship:facing:topvector).
+    }
     dispPhase("BOOSTBACK BURN").
     ignite(burnEngs, 1).
     local tIgn is time:seconds.
-    dispLog("Boostback ignition. Impact error " + round(ev:mag / 1000) + " km.").
+    evt("Boostback ignition. Impact error " + round(ev:mag / 1000) + " km.").
     local err0 is ev.
     local minErr is ev:mag.
     local fine is false.
     until false {
-      set ev to vacErr(BB_OVERSHOOT).
+      set ev to landErr().
       local em is ev:mag.
       if em < minErr { set minErr to em. }
       if em > 3000 { set steerVec to unit(ev). }
@@ -375,38 +535,39 @@ if go {
         set fine to true.
         for e in sideEngs { e:shutdown(). }
         set thr to lever(0).
-        dispLog("Boostback: one engine at minimum thrust.").
+        evt("Boostback: one engine at minimum thrust.").
       }
       if em < BB_DONE or vdot(ev, err0) < 0 or (fine and em > minErr + 200) { break. }
       if propT() < BB_MIN_PROP {
-        dispLog("Boostback stops: propellant limit.").
+        evt("Boostback stops: propellant limit.").
         break.
       }
       if time:seconds - tIgn > 6 and engThrust() < 1 {
-        dispLog("Boostback stops: no thrust.").
+        evt("Boostback stops: no thrust.").
         break.
       }
       focusCheck().
+      steerTick(true).
       showErr(ev).
       wait 0.
     }
     shutAll().
     wait 0.5.
-    dispLog("Boostback cut-off. Impact error " + round(vacErr(BB_OVERSHOOT):mag / 1000, 1) + " km.").
+    evt("Boostback cut-off. Impact error " + round(landErr():mag / 1000, 1) + " km.").
   } else {
-    dispLog("No boostback burn. Impact error " + round(ev:mag / 1000, 1) + " km.").
+    evt("No boostback burn. Impact error " + round(ev:mag / 1000, 1) + " km.").
   }
 
   // ---------------- coast ----------------
   if doPartEvent("gridfin", "deploy fin") = 0 { brakes on. }
-  dispLog("Grid fins out.").
+  evt("Grid fins out.").
   dispPhase("COAST").
-  pointInit().
+  if not mjOn { pointInit(). }
   until ship:altitude < ENTRY_ALT and ship:verticalspeed < 0 {
     set steerVec to retro().
-    pointStep(steerVec, ship:facing:topvector).
+    steerTick(false).
     focusCheck().
-    showErr(vacErr(ENTRY_OVERSHOOT)).
+    showErr(landErr()).
     wait 0.
   }
 
@@ -414,42 +575,47 @@ if go {
   if ship:altitude > ENTRY_ALT - 15000 and propT() > ENTRY_MIN_PROP and ship:velocity:surface:mag > ENTRY_END_SPEED {
     dispPhase("ENTRY BURN").
     set steerVec to retro().
-    pointStop().
-    lock steering to lookdirup(steerVec, ship:facing:topvector).
+    if not mjTry() {
+      pointStop().
+      lock steering to lookdirup(steerVec, ship:facing:topvector).
+    }
     ignite(burnEngs, 1).
     local tE is time:seconds.
-    dispLog("Entry burn at " + round(ship:altitude / 1000) + " km, " + round(ship:velocity:surface:mag) + " m/s.").
+    evt("Entry burn at " + round(ship:altitude / 1000) + " km, " + round(ship:velocity:surface:mag) + " m/s.").
     until ship:velocity:surface:mag < ENTRY_END_SPEED or time:seconds - tE > ENTRY_MAX_TIME or propT() < ENTRY_MIN_PROP {
       // with thrust: tilt the top to the side where the impact point must go
-      local ev2 is vacErr(ENTRY_OVERSHOOT).
+      local ev2 is landErr().
       local k2 is clampN(ev2:mag / 2000, 0, 1) * tan(ENTRY_TILT).
       set steerVec to (retro() + unit(ev2) * k2):normalized.
       if time:seconds - tE > 6 and engThrust() < 1 { break. }
       focusCheck().
+      steerTick(true).
       showErr(ev2).
       wait 0.
     }
     shutAll().
-    dispLog("Entry burn complete at " + round(ship:altitude / 1000) + " km, " + round(ship:velocity:surface:mag) + " m/s.").
+    evt("Entry burn complete at " + round(ship:altitude / 1000) + " km, " + round(ship:velocity:surface:mag) + " m/s.").
   } else {
-    dispLog("No entry burn.").
+    evt("No entry burn.").
   }
 
   // ---------------- aerodynamic descent ----------------
   dispPhase("AERODYNAMIC DESCENT").
-  pointInit().
+  if not mjOn { pointInit(). }
   set bnd to ship:bounds.
   until false {
     // no thrust: the air pushes the stage away from the side where the top points
     local ev3 is aeroErr().
     local k3 is clampN(ev3:mag / AERO_GAIN_DIST, 0, 1) * tan(AERO_AOA).
     set steerVec to (retro() - unit(ev3) * k3):normalized.
-    pointStep(steerVec, ship:facing:topvector).
+    steerTick(false).
     local vd is -ship:verticalspeed.
     local spd is ship:velocity:surface:mag.
     local aRef is LAND_PLAN * thrustAvail() / ship:mass - 9.81.
-    if ship:altitude - tgtAlt < 20000 and aRef > 0.5 and vd > 5 {
-      if bnd:bottomaltradar < vd * spd / (2 * aRef) + vd * LAND_LEAD { break. }
+    // The air still slows the stage, thus the burn starts late. A part of the
+    // drag at the ignition counts as help in the burn.
+    if ship:altitude - tgtAlt < LAND_MAX_ALT and aRef > 0.5 and vd > 5 {
+      if bnd:bottomaltradar < vd * spd / (2 * (aRef + LAND_DRAG_PART * dragA)) + vd * LAND_LEAD { break. }
     }
     if ship:status = "LANDED" or ship:status = "SPLASHED" { break. }
     focusCheck().
@@ -459,9 +625,11 @@ if go {
 
   // ---------------- landing burn ----------------
   dispPhase("LANDING BURN").
-  dispLog("Landing burn at " + round(bnd:bottomaltradar) + " m, " + round(ship:velocity:surface:mag) + " m/s, " + round(aeroErr():mag) + " m error.").
-  pointStop().
-  lock steering to lookdirup(steerVec, ship:facing:topvector).
+  evt("Landing burn " + round(bnd:bottomaltradar) + " m " + round(ship:velocity:surface:mag) + " m/s err " + round(aeroErr():mag) + " m.").
+  if not mjTry() {
+    pointStop().
+    lock steering to lookdirup(steerVec, ship:facing:topvector).
+  }
   set thr to lever(LAND_PLAN).
   ctrEng:activate().
   local tL is time:seconds.
@@ -477,7 +645,8 @@ if go {
     local cosT is max(0.5, vdot(ship:facing:vector, ship:up:vector)).
 
     // throttle: constant deceleration to zero speed at the ground
-    local aNeed is vd * abs(vd) / (2 * max(0.5, hNow - 1)).
+    // The drag does a part of it at high speed.
+    local aNeed is vd * abs(vd) / (2 * max(0.5, hNow - 1)) - dragA * vd / max(1, spd).
     if hNow < 4 { set aNeed to vd - TOUCHDOWN_SPEED. }
     set thr to lever(ship:mass * (aNeed + 9.81) / (thrustAvail() * cosT)).
 
@@ -485,7 +654,7 @@ if go {
     if not spare and time:seconds - tL > 3 and engThrust() < 1 {
       set spare to true.
       for e in sideEngs { e:activate(). }
-      dispLog("WARNING: no thrust. Side engines on.").
+      evt("WARNING: no thrust. Side engines on.").
     }
 
     // steering
@@ -509,7 +678,7 @@ if go {
       set legsOut to true.
       set tLegs to time:seconds.
       if doPartEvent("landingleg", "deploy gear") = 0 { gear on. }
-      dispLog("Landing legs out.").
+      evt("Landing legs out.").
     }
     if legsOut and tLegs > 0 and time:seconds - tLegs > 4.5 {
       set bnd to ship:bounds.
@@ -520,22 +689,25 @@ if go {
     set tdSpeed to vd.
     if ship:status = "LANDED" or ship:status = "SPLASHED" or hNow < 0.4 { break. }
     if time:seconds - tL > 5 and vd < -0.5 and hNow < 6 { break. }
+    steerTick(true).
     showErr(horiz(tgtVec())).
     wait 0.
   }
   shutAll().
   set ship:control:pilotmainthrottle to 0.
   set steerVec to ship:up:vector.
+  steerTick(true).
   dispPhase("TOUCHDOWN").
-  dispLog("Engine cut-off at " + round(tdSpeed, 1) + " m/s. Distance to the landing point " + round(horiz(tgtVec()):mag) + " m.").
+  evt("Cut-off at " + round(tdSpeed, 1) + " m/s, " + round(horiz(tgtVec()):mag) + " m from the point.").
   wait 5.
+  if mjOn { addons:mj:smartass:off(). }
   unlock steering.
   unlock throttle.
   set ship:control:neutralize to true.
   rcs off.
   steeringmanager:resettodefault().
   dispPhase("LANDING SCRIPT COMPLETE").
-  dispLog("Status: " + ship:status + ". Propellant " + round(propT(), 1) + " t.").
+  evt("Status: " + ship:status + ". Propellant " + round(propT(), 1) + " t.").
   set dispT to 0.
   dispDraw().
 }

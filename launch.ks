@@ -27,6 +27,7 @@ parameter preset is lexicon().
 local TURN_START_SPEED is 50.     // m/s: vertical flight below this speed
 local TURN_END_ALT is 130000.     // m: the pitch program gets to 0 deg here
 local TURN_SHAPE is 0.45.         // smaller = earlier turn
+local TURN_SHAPE_RETURN is 0.65.  // the same, when stage 1 keeps propellant for a landing
 local MAX_AOA is 4.               // deg: limit while the dynamic pressure is high
 local HIGH_Q is 0.03.             // atm: above this value the limit is active
 local PEG_MIN_ALT is 45000.       // m: no closed-loop guidance below this altitude
@@ -106,6 +107,8 @@ if nBoosters > 0 and (preset:length = 0 or preset:haskey("corethr")) {
 local reservePct is 0.
 if preset:length = 0 or preset:haskey("reserve") {
   set reservePct to clamp(ask("Stage 1 propellant to keep for a landing, % (0 = none)", 0, "reserve"), 0, 60).
+  // a steeper ascent: stage 1 has less horizontal speed to cancel on its way back
+  if reservePct > 0 { set TURN_SHAPE to TURN_SHAPE_RETURN. }
 }
 // Orbit type. It sets the defaults of the next questions.
 //   circMode: 0 = no burn at the apogee, 1 = circular, same inclination, 2 = circular at 0 deg
