@@ -19,7 +19,7 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | Fairing release at 95 km | Correct |
 | Stage 1 cut-off with a propellant reserve of 20% | Correct |
 | Fairing release for a fairing part with its own decoupler | Correct |
-| Falcon 9 booster landing | Ninth flight (reserve 17%): touchdown at 0.9 m/s, 171 m from the landing point, 6.6 t of usable propellant left |
+| Falcon 9 booster landing | Ninth flight (reserve 17%): touchdown at 0.9 m/s, 171 m from the landing point, 7.4 t of usable propellant left |
 
 ## Not flown
 

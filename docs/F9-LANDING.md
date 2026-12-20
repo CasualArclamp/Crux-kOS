@@ -492,7 +492,7 @@ The best flight until now. Reserve 17%.
 | Touchdown | 0.9 m/s, 171 m from the landing point |
 | Roll with the weak command | Below 1.2° each second in the full descent |
 | Coast with the hold attitude | Correct. Nitrogen at the landing: 58%. |
-| Usable propellant after the landing | 6.6 t |
+| Usable propellant after the landing | 7.4 t |
 | Pitch and yaw, 3 to 70 kPa | Pointing error 1.5° to 3.5°, no oscillation |
 | Pitch and yaw, 70 to 90 kPa | Oscillation of about 5°, period about 1.5 s |
 | Error at the touchdown | 180 m to the side, 40 m along the path |
