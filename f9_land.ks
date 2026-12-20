@@ -468,15 +468,110 @@ function evt {
   dispLog(txt).
   bbRow(-1, txt:replace(",", ";")).
 }
+// ---------------- landing display ----------------
+// Rows 0 to 27 of the terminal. The event list of lib_display.ks stays below.
+local MAP_TOP is 14.
+local MAP_COL is 1.
+local mapOld is list().
+local landT is 0.
+local prop0 is 1.
+function fmtDist {
+  // distance with a fixed width: metres below 2 km
+  parameter m.
+  if abs(m) < 2000 { return dispPad(m, 0, 7) + " m ". }
+  return dispPad(m / 1000, 2, 7) + " km".
+}
+function landRow {
+  parameter row, lblA, valA, lblB, valB.
+  print (lblA:padright(10) + valA:padright(12) + "  " + lblB:padright(12) + valB):padright(dispW) at (0, row).
+}
+function landInit {
+  local blank is "":padleft(dispW).
+  local line is blank:replace(" ", "-").
+  from { local k is 3. } until k > 27 step { set k to k + 1. } do { print blank at (0, k). }
+  print line at (0, 8).
+  print line at (0, 12).
+  print "TOP VIEW, NORTH UP" at (MAP_COL, 13).
+  print "+ LANDING POINT" at (30, MAP_TOP + 2).
+  print "o PREDICTED" at (30, MAP_TOP + 4).
+  print "^ BOOSTER" at (30, MAP_TOP + 6).
+  print "X ON THE POINT" at (30, MAP_TOP + 8).
+  set prop0 to max(1, propT()).
+  set mapOld to list().
+  set landT to 0.
+}
+function mapCell {
+  // screen cell of a horizontal vector from the landing point; one row = two columns
+  parameter vecH, rng.
+  local east is vcrs(ship:up:vector, ship:north:vector).
+  local c is clampN(round(vdot(vecH, east) / rng * 12), -12, 12).
+  local rw is clampN(round(vdot(vecH, ship:north:vector) / rng * 6), -6, 6).
+  return list(MAP_COL + 12 + c, MAP_TOP + 6 - rw).
+}
+function landDraw {
+  // ev: horizontal vector from the predicted landing point to the landing point
+  parameter ev.
+  if time:seconds - landT < 0.5 { return. }
+  set landT to time:seconds.
+  local vs is ship:velocity:surface.
+  local vd is -ship:verticalspeed.
+  local spd is vs:mag.
+  local toT is horiz(tgtVec()).
+  local f is engThrust().
+  local steerTxt is "OWN".
+  if mjOn { set steerTxt to "SMART A.S.S.". }
+
+  print dispClock():padleft(11) at (dispW - 11, 0).
+  print (("PHASE: " + dispPhaseTxt):padright(29) + "STEER: " + steerTxt):padright(dispW) at (0, 1).
+  local stopTxt is "     -- m ".
+  local ignTxt is "     -- s".
+  if hStop < 90000 {
+    set stopTxt to fmtDist(hStop).
+    if f > 1 { set ignTxt to "   BURN". }
+    else if vd > 5 { set ignTxt to dispPad(max(0, (hStop - LAND_STOP_H) / vd), 1, 7) + " s". }
+  }
+  landRow(3, "RADAR ALT", fmtDist(alt:radar), "TO TARGET", fmtDist(toT:mag)).
+  landRow(4, "V SPEED", dispPad(ship:verticalspeed, 0, 7) + " m/s", "PREDICT ERR", fmtDist(ev:mag)).
+  landRow(5, "H SPEED", dispPad(horiz(vs):mag, 0, 7) + " m/s", "STOP HEIGHT", stopTxt).
+  landRow(6, "G LOAD", dispPad((f / ship:mass + dragA) / 9.81, 2, 7) + " g", "IGNITION IN", ignTxt).
+  landRow(7, "Q", dispPad(ship:q * constant:atmtokpa, 1, 7) + " kPa", "POINT ERR", dispPad(vang(ship:facing:vector, steerVec), 1, 7) + " deg").
+
+  // propellant for the landing burn: an estimate from the speed, 320 m/s at most
+  local dv is 1.4 * min(spd, 320).
+  local need is ship:mass * (1 - constant:e ^ (-dv / (296 * 9.81))).
+  local pNow is propT().
+  local fMax is ship:availablethrust.
+  local thrFrac is 0.
+  if fMax > 0.1 { set thrFrac to f / fMax. }
+  print "THROTTLE    " + dispBar(thrFrac, 27) + dispPad(thrFrac * 100, 0, 5) + " %" at (0, 9).
+  print "PROP USABLE " + dispBar(pNow / prop0, 27) + dispPad(pNow, 1, 5) + " t" at (0, 10).
+  print "LAND NEEDS  " + dispBar(need / prop0, 27) + dispPad(need, 1, 5) + " t" at (0, 11).
+
+  // top view
+  local rng is 100.
+  for x in list(200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000) {
+    if rng < toT:mag * 1.05 { set rng to x. }
+  }
+  local rngTxt is "" + round(rng) + " m".
+  if rng >= 1000 { set rngTxt to "" + round(rng / 1000) + " km". }
+  print ("EDGE: " + rngTxt):padright(17) at (30, MAP_TOP).
+  for c in mapOld { print " " at (c[0], c[1]). }
+  local cT is list(MAP_COL + 12, MAP_TOP + 6).
+  local cB is mapCell(-toT, rng).
+  local cP is mapCell(-ev, rng).
+  print "+" at (cT[0], cT[1]).
+  print "^" at (cB[0], cB[1]).
+  if cP[0] = cT[0] and cP[1] = cT[1] { print "X" at (cP[0], cP[1]). }
+  else { print "o" at (cP[0], cP[1]). }
+  set mapOld to list(cB, cP).
+}
 function showErr {
   parameter ev.
   if time:seconds - bbT >= BB_PERIOD {
     set bbT to time:seconds.
     bbRow(ev:mag, "").
   }
-  dispSet("A", "TARGET " + round(horiz(tgtVec()):mag / 1000, 1) + " km").
-  dispSet("B", "ERROR " + round(ev:mag / 1000, 2) + " km").
-  dispDraw().
+  landDraw(ev).
 }
 
 // ---------------- start ----------------
@@ -515,6 +610,7 @@ if go {
   set dispPlotVmax to 2500.
   set dispPlotAmax to 150000.
   dispInit("F9 BOOSTER").
+  landInit().
   bbStart().
   dispPhase("FLIP").
   evt("Separation. Landing point at " + round(horiz(tgtVec()):mag / 1000) + " km.").
@@ -550,9 +646,7 @@ if go {
         set bbT to time:seconds.
         bbRow(ev:mag, "").
       }
-      dispSet("A", "ERROR " + round(ev:mag / 1000) + " km").
-      dispSet("B", "POINT " + round(vang(ship:facing:vector, steerVec)) + " deg").
-      dispDraw().
+      landDraw(ev).
       focusCheck().
       wait 0.
     }
@@ -659,7 +753,6 @@ if go {
       if hStop < 1500 or time:seconds - tChk > 0.5 {
         set tChk to time:seconds.
         set hStop to landStopHeight().
-        dispSet("B", "STOP H " + round(hStop) + " m").
         if hStop < LAND_STOP_H { break. }
       }
     }
@@ -754,6 +847,6 @@ if go {
   steeringmanager:resettodefault().
   dispPhase("LANDING SCRIPT COMPLETE").
   evt("Status: " + ship:status + ". Propellant " + round(propT(), 1) + " t.").
-  set dispT to 0.
-  dispDraw().
+  set landT to 0.
+  landDraw(horiz(tgtVec())).
 }

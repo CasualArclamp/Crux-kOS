@@ -145,6 +145,20 @@ The values are at the top of `f9_land.ks` and `f9_orbit.ks`.
 In `launch.ks`, the same cut-off is the question "Stage 1 propellant to keep
 for a landing". The preset key is `reserve`.
 
+## Display
+
+The booster has its own display. It shows no orbit values.
+
+| Area | Content |
+|---|---|
+| Numbers | Radar height, vertical and horizontal speed, load, dynamic pressure, distance to the landing point, predicted error, stop height, time to the ignition and pointing error |
+| Bars | Throttle, usable propellant and an estimate of the propellant for the landing burn |
+| Top view | North is up. `+` is the landing point, `o` is the predicted point and `^` is the booster. `X` shows that the predicted point is on the landing point. |
+| Event list | The last seven events |
+
+The scale of the top view changes with the distance. `EDGE` shows the
+distance from the centre to the edge.
+
 ## Black box
 
 The booster writes a record to `Ships/Script/logs/f9_booster_<time>.csv`,
