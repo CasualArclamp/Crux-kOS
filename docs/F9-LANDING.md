@@ -3,8 +3,8 @@
 The scripts fly a two-stage rocket from the pad. Stage 1 comes back to the
 launch site and lands. They are made for the `Falcon9-PEKKA` craft.
 
-The third and the fourth flight landed the booster, 717 m and 2,189 m from
-the landing point. Refer to
+The booster landed on the third, fourth and fifth flight. The fifth flight
+landed at 1.6 m/s, 378 m from the landing point. Refer to
 [Third flight](#third-flight) and to [Test status](STATUS.md).
 
 ## Files
@@ -315,6 +315,31 @@ the side force of the thrust.
 Correction: in the landing burn, above 25 kPa the top tilts away from the
 target, as in the fall with no thrust. Below 6 kPa the top tilts to the
 target. Between these values there is no tilt. It is not flown.
+
+## Fifth flight
+
+All phases were correct.
+
+| Step | Result |
+|---|---|
+| Flip | 230,000 units of nitrogen, half of the earlier value |
+| Turn after the boostback burn | Over the top at 2.4° each second, 50,000 units of nitrogen |
+| Roll | None |
+| Nitrogen at the landing | 51% of the tank |
+| Touchdown | 1.6 m/s, 378 m from the landing point: 372 m short, 78 m to the side |
+| Usable propellant after the landing | 10.3 t |
+
+The predicted error was 35 m before the entry burn and 955 m after it. The
+prediction of the entry burn used the start mass, thus its burn was 3 s too
+long.
+
+Corrections after that flight:
+
+- The prediction of the entry burn uses the mean mass of the burn.
+- The estimate of the fall is 6% longer.
+- The steering in the atmosphere gives its full angle at 500 m of error, not at 1,500 m.
+
+These corrections are not flown.
 
 ## Known risks
 

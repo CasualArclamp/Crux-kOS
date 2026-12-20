@@ -19,7 +19,7 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | Fairing release at 95 km | Correct |
 | Stage 1 cut-off with a propellant reserve of 20% | Correct |
 | Fairing release for a fairing part with its own decoupler | Correct |
-| Falcon 9 booster landing | Third flight: touchdown at 3.7 m/s, 717 m from the landing point |
+| Falcon 9 booster landing | Fifth flight: touchdown at 1.6 m/s, 378 m from the landing point, 51% of the nitrogen left |
 
 ## Not flown
 
@@ -35,7 +35,7 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | Warp when the stage is still | The first limit was too strict. The new limit is not flown. |
 | Stage computer off after the release | New. |
 | Four boosters | Two boosters use the same logic. |
-| Falcon 9 booster landing accuracy and nitrogen use | The corrections after the third flight are not flown. Refer to [Falcon 9 booster landing](F9-LANDING.md). |
+| Falcon 9 booster landing accuracy | The corrections after the fifth flight are not flown. Refer to [Falcon 9 booster landing](F9-LANDING.md). |
 | Steeper ascent with a stage 1 reserve | New. |
 
 ## Known limits

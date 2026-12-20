@@ -45,6 +45,7 @@ local ENTRY_ALT is 55000.         // m: start of the entry burn
 local ENTRY_END_SPEED is 600.     // m/s: end of the entry burn
 local ENTRY_MAX_TIME is 25.       // s: longest entry burn
 local ENTRY_MIN_PROP is 6.        // t: entry burn cut-off at this propellant mass
+local AERO_REACH_GAIN is 1.06.    // the fall goes this much farther than the simple estimate (fifth flight)
 local AERO_TAU_SPEED is 750.      // m/s: lowest speed in the path-turn estimate of the descent
 local BLACK_BOX is true.           // record the flight in 0:/logs/f9_booster_<time>.csv
 local BB_PERIOD is 0.5.           // s: time between two records
@@ -54,7 +55,7 @@ local FIN_Q_ON is 3.              // kPa: above this dynamic pressure the grid f
 local FIN_Q_OFF is 1.5.           // kPa: below this the RCS steers again
 local FIN_GAIN is 0.6.            // part of the full fin angle that the controller can command
 local AERO_AOA is 10.             // deg: largest angle of attack in the descent
-local AERO_GAIN_DIST is 1500.     // m: error that gives the largest angle of attack
+local AERO_GAIN_DIST is 500.     // m: error that gives the largest angle of attack
 local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_LEAD is 2.0.           // s: ignition lead for the engine start
 local LAND_MAX_ALT is 25000.      // m above the landing point: no landing burn above this
@@ -293,7 +294,7 @@ function unpoweredReach {
   parameter spd, vDown, vHor, hFall.
   local tFall is max(0, hFall) / max(1, vDown).
   local tau is max(AERO_TAU_SPEED, spd) / 9.81.
-  return vHor * tau * (1 - constant:e ^ (-tFall / tau)).
+  return AERO_REACH_GAIN * vHor * tau * (1 - constant:e ^ (-tFall / tau)).
 }
 function landErr {
   // Horizontal vector from the predicted landing point to the landing point.
@@ -350,8 +351,17 @@ function landErr {
   if s0 > ENTRY_END_SPEED and not entryDone {
     set s1 to ENTRY_END_SPEED.
     // thrust of the burn engines at the mass of this moment, less gravity along the path
-    local aE is max(5, burnEngs:length * ENGINE_VAC_KN / ship:mass - 9.81 * sinG).
+    // The mass decreases in the burn. With the start mass, the fifth flight
+    // predicted a burn that was 3 s too long and a point 0.9 km too far.
+    local fE is burnEngs:length * ENGINE_VAC_KN.
+    local flowE is fE / (max(100, ctrEng:ispat(0)) * 9.80665).
+    local aE is max(5, fE / ship:mass - 9.81 * sinG).
     set tB to (s0 - s1) / aE.
+    from { local k is 0. } until k >= 2 step { set k to k + 1. } do {
+      local mMean is max(ship:drymass, ship:mass - flowE * tB / 2).
+      set aE to max(5, fE / mMean - 9.81 * sinG).
+      set tB to (s0 - s1) / aE.
+    }
     set dB to (s0 + s1) / 2 * tB.
     set hB to hB - dB * sinG.
   }
