@@ -3,8 +3,8 @@
 The scripts fly a two-stage rocket from the pad. Stage 1 comes back to the
 launch site and lands. They are made for the `Falcon9-PEKKA` craft.
 
-The booster landed on the third to the seventh flight. The best result is
-the fifth flight: 1.6 m/s, 378 m from the landing point. Refer to
+The booster landed on the third to the ninth flight. The best result is
+the ninth flight: 0.9 m/s, 171 m from the landing point. Refer to
 [Third flight](#third-flight) and to [Test status](STATUS.md).
 
 ## Files
@@ -482,6 +482,28 @@ the retrograde direction to the entry burn. The event list shows this moment.
 
 Before this change, the booster held a level attitude and then followed the
 retrograde direction from the horizon. This change is not flown.
+
+## Ninth flight
+
+The best flight until now. Reserve 17%.
+
+| Item | Result |
+|---|---|
+| Touchdown | 0.9 m/s, 171 m from the landing point |
+| Roll with the weak command | Below 1.2° each second in the full descent |
+| Coast with the hold attitude | Correct. Nitrogen at the landing: 58%. |
+| Usable propellant after the landing | 6.6 t |
+| Pitch and yaw, 3 to 70 kPa | Pointing error 1.5° to 3.5°, no oscillation |
+| Pitch and yaw, 70 to 90 kPa | Oscillation of about 5°, period about 1.5 s |
+| Error at the touchdown | 180 m to the side, 40 m along the path |
+
+The error to the side increased slowly in the full descent. In the landing
+burn the steering angle was below 1°, thus it did not correct that error.
+
+Corrections, not flown:
+
+- The fin gain for pitch and yaw decreases as 1/q above 40 kPa (`FIN_Q_REF`).
+- The landing burn gives its largest steering angle at 150 m of error, not at 500 m (`LAND_GAIN_DIST`).
 
 ## Known risks
 

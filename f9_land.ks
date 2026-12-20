@@ -55,12 +55,14 @@ local ENTRY_TILT is 6.            // deg: largest steering angle in the entry bu
 local FIN_Q_ON is 3.              // kPa: above this dynamic pressure the grid fins steer and the RCS is off
 local FIN_Q_OFF is 1.5.           // kPa: below this the RCS steers again
 local FIN_GAIN is 0.6.
+local FIN_Q_REF is 40.            // kPa: above this, the fin gain for pitch and yaw decreases as 1/q
 local FIN_ROLL_K is 8.5.          // deg/s of roll for each kPa that gives a roll command of 1 (loop gain about 1 /s)
 local FIN_ROLL_STOP is 15.        // deg/s: above this roll rate the fins get no roll command
 local FIN_ROLL_MAX is 0.1.        // largest roll command to the fins
 local AERO_AOA is 10.             // deg: largest angle of attack in the descent
 local AERO_Q_REF is 20.           // kPa: above this, the angle of attack decreases as 1/q (same side force)
 local AERO_SMOOTH is 1.5.         // s: time constant of the steering offset in the descent
+local LAND_GAIN_DIST is 150.      // m: error that gives the largest angle in the landing burn above LAND_AERO_Q
 local AERO_GAIN_DIST is 500.     // m: error that gives the largest angle of attack
 local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_LEAD is 2.0.           // s: ignition lead for the engine start
@@ -561,8 +563,11 @@ function finSteer {
     rcs on.
     return.
   }
-  set ship:control:pitch to finSign * FIN_GAIN * ship:control:pitch.
-  set ship:control:yaw to finSign * FIN_GAIN * ship:control:yaw.
+  // The fins become stronger with the dynamic pressure. On the ninth flight
+  // pitch and yaw oscillated by 5 deg above 70 kPa with a constant gain.
+  local fg is FIN_GAIN * min(1, FIN_Q_REF / max(1, qK)).
+  set ship:control:pitch to finSign * fg * ship:control:pitch.
+  set ship:control:yaw to finSign * fg * ship:control:yaw.
   // Roll. The eighth flight measured the fins: a roll command of 1 gives about
   // 8.5 deg/s2 for each kPa. The control loop has a delay of about 0.15 s, thus
   // a strong command makes the roll oscillate and grow (310 deg/s on that
@@ -1071,7 +1076,7 @@ if go {
       // the stage fall 2 km short). Between the two limits there is no tilt.
       local qK is ship:q * constant:atmtokpa.
       if qK > LAND_AERO_Q {
-        local k4 is clampN(ev4:mag / AERO_GAIN_DIST, 0, 1) * tan(AERO_AOA * min(1, AERO_Q_REF / max(1, ship:q * constant:atmtokpa))).
+        local k4 is clampN(ev4:mag / LAND_GAIN_DIST, 0, 1) * tan(AERO_AOA * min(1, AERO_Q_REF / max(1, ship:q * constant:atmtokpa))).
         set steerVec to (retro() - unit(ev4) * k4):normalized.
       } else if qK < LAND_THRUST_Q {
         local k4 is clampN(ev4:mag / 300, 0, 1) * tan(LAND_TILT).
