@@ -50,7 +50,7 @@ local AERO_GAIN_DIST is 1500.     // m: error that gives the largest angle of at
 local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_LEAD is 2.0.           // s: ignition lead for the engine start
 local LAND_MAX_ALT is 12000.      // m above the landing point: no landing burn above this
-local LAND_DRAG_PART is 0.33.     // part of the drag at the ignition that helps in the landing burn
+local LAND_STOP_H is 30.          // m: ignition when the predicted stop height is below this
 local LAND_TILT is 6.             // deg: largest steering angle in the landing burn
 local LEG_ALT is 400.             // m above the ground: landing legs out
 local TOUCHDOWN_SPEED is 1.5.     // m/s: descent rate in the last metres
@@ -83,6 +83,7 @@ local dragV is V(0, 0, 0).
 local dragT is 0.
 local bbFile is "".
 local bbT is 0.
+local hStop is 99999.
 
 // ---------------- helper functions ----------------
 function clampN {
@@ -324,6 +325,46 @@ function landErr {
   until lngL > -180 { set lngL to lngL + 360. }
   return horiz(tgtVec() - latlng(gp:lat, lngL):altitudeposition(tgtAlt)).
 }
+function landStopHeight {
+  // Height above the ground where the speed becomes zero, if the landing burn
+  // starts now. A negative value means that the stage hits the ground.
+  // The simulation has the engine start delay, the thrust at LAND_PLAN, gravity
+  // and the drag. The drag follows air pressure x speed x speed, with the
+  // factor from the measured drag.
+  local vsNow is ship:velocity:surface.
+  local hS is bnd:bottomaltradar.
+  local altOff is ship:altitude - hS.
+  local vDn is -ship:verticalspeed.
+  local vHz is horiz(vsNow):mag.
+  local sNow is max(1, vsNow:mag).
+  local pNow is body:atm:altitudepressure(ship:altitude).
+  local kD is 0.
+  if pNow > 0.0001 { set kD to dragA / (pNow * sNow * sNow). }
+  // thrust at sea level: the lowest value, thus the ignition is not late
+  local i0 is ctrEng:ispat(0).
+  local i1 is ctrEng:ispat(1).
+  local fT is LAND_PLAN * ENGINE_VAC_KN * 0.93.
+  if i0 > 1 and i1 > 1 { set fT to LAND_PLAN * ENGINE_VAC_KN * i1 / i0. }
+  local flow is fT / (max(100, i1) * 9.80665).
+  local mS is ship:mass.
+  local tS is 0.
+  local dtS is 0.5.
+  until tS > 90 {
+    local sS is max(0.1, sqrt(vDn * vDn + vHz * vHz)).
+    local aAll is kD * body:atm:altitudepressure(hS + altOff) * sS * sS.
+    if tS >= LAND_LEAD {
+      set aAll to aAll + fT / mS.
+      set mS to max(ship:drymass, mS - flow * dtS).
+    }
+    set vHz to max(0, vHz - aAll * vHz / sS * dtS).
+    local vNew is vDn + (9.81 - aAll * vDn / sS) * dtS.
+    set hS to hS - (vDn + vNew) / 2 * dtS.
+    set vDn to vNew.
+    if vDn <= 0 or hS < 0 { break. }
+    set tS to tS + dtS.
+  }
+  return hS.
+}
 function dragUpdate {
   // Deceleration by the air, m/s2, from the change of the velocity.
   local tN is time:seconds.
@@ -403,7 +444,7 @@ function bbStart {
   if not BLACK_BOX or not homeconnection:isconnected { return. }
   if not exists("0:/logs") { createdir("0:/logs"). }
   set bbFile to "0:/logs/f9_booster_" + round(time:seconds) + ".csv".
-  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,event" to bbFile.
+  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,stop_h,event" to bbFile.
 }
 function bbRow {
   parameter errM, txt.
@@ -419,7 +460,7 @@ function bbRow {
     + "," + round(90 - vang(ship:up:vector, ship:facing:vector), 1) + "," + round(hdg, 1)
     + "," + round(vang(ship:facing:vector, steerVec), 1) + "," + round(ship:mass, 2) + "," + round(propT(), 2)
     + "," + round(engThrust()) + "," + round(thr, 2) + "," + round(ship:q * constant:atmtokpa, 2)
-    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + txt to bbFile.
+    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + round(hStop) + "," + txt to bbFile.
 }
 function evt {
   // event: to the display and to the black box
@@ -603,19 +644,24 @@ if go {
   dispPhase("AERODYNAMIC DESCENT").
   if not mjOn { pointInit(). }
   set bnd to ship:bounds.
+  local tChk is 0.
   until false {
     // no thrust: the air pushes the stage away from the side where the top points
     local ev3 is aeroErr().
     local k3 is clampN(ev3:mag / AERO_GAIN_DIST, 0, 1) * tan(AERO_AOA).
     set steerVec to (retro() - unit(ev3) * k3):normalized.
     steerTick(false).
-    local vd is -ship:verticalspeed.
-    local spd is ship:velocity:surface:mag.
-    local aRef is LAND_PLAN * thrustAvail() / ship:mass - 9.81.
-    // The air still slows the stage, thus the burn starts late. A part of the
-    // drag at the ignition counts as help in the burn.
-    if ship:altitude - tgtAlt < LAND_MAX_ALT and aRef > 0.5 and vd > 5 {
-      if bnd:bottomaltradar < vd * spd / (2 * (aRef + LAND_DRAG_PART * dragA)) + vd * LAND_LEAD { break. }
+    // Hover slam: the engine cannot hold a hover, thus an early ignition stops
+    // the stage above the ground. The ignition is at the last possible moment:
+    // when a simulated burn at LAND_PLAN stops the stage at the ground.
+    // Far from that moment, one check each 0.5 s is sufficient.
+    if ship:altitude - tgtAlt < LAND_MAX_ALT and -ship:verticalspeed > 5 {
+      if hStop < 1500 or time:seconds - tChk > 0.5 {
+        set tChk to time:seconds.
+        set hStop to landStopHeight().
+        dispSet("B", "STOP H " + round(hStop) + " m").
+        if hStop < LAND_STOP_H { break. }
+      }
     }
     if ship:status = "LANDED" or ship:status = "SPLASHED" { break. }
     focusCheck().

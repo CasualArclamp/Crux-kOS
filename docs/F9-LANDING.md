@@ -108,12 +108,15 @@ The prediction of the landing point has three parts:
 
 It includes the rotation of the planet.
 
-The landing burn starts late, because the air slows the booster to about
-250 m/s near the ground. The script measures the drag from the change of the
-velocity. One third of the drag at the ignition counts as help in the burn.
+The landing burn is a hover slam. The script measures the drag from the
+change of the velocity. Then it simulates a burn at 80% thrust with the engine
+start delay, gravity and the drag. The ignition is at the moment when that
+burn stops the booster at the ground. The display shows the result as
+`STOP H`.
 
-The engine cannot hold a hover. The minimum thrust of one engine is more than
-the weight of an empty booster. Thus the landing burn ends at the ground.
+The engine cannot hold a hover. The minimum thrust of one engine is about 1.6
+times the weight of the booster. Thus an early ignition stops the booster
+above the ground, and the script must not start the burn early.
 
 ## Settings
 
@@ -162,8 +165,8 @@ The record needs a radio link to the archive.
 | The booster lands short of the point | Decrease `ENTRY_DECEL` or increase `AERO_TAU_SPEED`. |
 | The booster flies past the point | Increase `ENTRY_DECEL` or decrease `AERO_TAU_SPEED`. |
 | The booster has no propellant for the landing | Increase `RESERVE_PCT`. |
-| The booster hits the ground with speed | Increase `LAND_LEAD` or decrease `LAND_DRAG_PART`. |
-| The booster stops above the ground | Decrease `LAND_LEAD` or increase `LAND_DRAG_PART`. |
+| The booster hits the ground with speed | Increase `LAND_LEAD` or `LAND_STOP_H`. |
+| The booster stops above the ground | Decrease `LAND_LEAD` or `LAND_STOP_H`. |
 | The booster breaks up in the descent | Decrease `ENTRY_END_SPEED` or `AERO_AOA`. |
 
 ## First flight
@@ -183,7 +186,7 @@ The first flight was with the first version of the script.
 
 Corrections after that flight:
 
-- The landing burn uses the drag and starts below 12 km.
+- The landing burn starts when a simulated burn with drag stops the booster at the ground.
 - The prediction includes the entry burn. That burn made the path 10 km shorter than the first prediction.
 - The propellant values subtract the part that the engines cannot use.
 - The ascent is steeper when stage 1 keeps a reserve.
