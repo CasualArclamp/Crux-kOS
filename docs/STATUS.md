@@ -33,7 +33,7 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | Stage computer off after the release | New. |
 | Four boosters | Two boosters use the same logic. |
 | Stage 1 cut-off with a propellant reserve | New. |
-| Falcon 9 booster landing, all steps | New. Refer to [Falcon 9 booster landing](F9-LANDING.md). |
+| Falcon 9 booster landing | Flown to the boostback ignition: cut-off at 20%, separation, vessel change and ignition were correct. The flip took 41 s. The steps after that are not flown. |
 | Fairing release for a fairing part with its own decoupler | New. |
 
 ## Known limits

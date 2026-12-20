@@ -33,7 +33,7 @@ Each stage must have its own kOS processor. The PEKKA stages have one.
 | Ascent | Stage 2 | `launch.ks` flies the pitch program with the nine engines. |
 | Cut-off | Stage 2 | The engines stop when 20% of the stage 1 propellant remains. |
 | Separation | Stage 2 | Stage 2 separates, does the ullage and starts its engine. |
-| Flip | Stage 1 | After 3 s, the booster turns to the launch site with RCS. |
+| Flip | Stage 1 | After 3 s, the booster turns to the launch site with RCS, at 8° each second. |
 | Boostback burn | Stage 1 | Three engines burn until the impact point is at the landing point. |
 | Vessel change | Stage 1 | After 20 s, the booster becomes the active vessel. |
 | Coast | Stage 1 | The grid fins come out. The booster points engines first. |
@@ -105,6 +105,7 @@ The values are at the top of `f9_land.ks` and `f9_orbit.ks`.
 | `PARK_KM` | 200 | Parking orbit of stage 2, km |
 | `LAND_NORTH`, `LAND_EAST` | 400, 0 | Landing point from the pad, m |
 | `FOCUS_DELAY` | 20 | Time from the separation to the vessel change, s |
+| `FLIP_RATE` | 8 | Turn rate of the flip and of the coast, deg/s |
 | `BB_OVERSHOOT` | 3000 | Aim point behind the landing point in the boostback, m |
 | `BB_MIN_PROP` | 20 | Boostback cut-off at this propellant mass, t |
 | `ENTRY_ALT` | 55000 | Start of the entry burn, m |
@@ -139,4 +140,4 @@ The event list shows the error at each step:
 
 - The engines have a limited number of ignitions. The centre engine uses four.
 - TestFlight can cause an ignition failure. If the centre engine does not start in the landing burn, the script starts the two side engines.
-- The RCS of the booster can be too weak for a fast flip. Increase `FLIP_STOP_TIME` for a faster flip.
+- The flip uses the RCS controller of `lib_point.ks`. Change `FLIP_RATE` for a faster or slower flip.

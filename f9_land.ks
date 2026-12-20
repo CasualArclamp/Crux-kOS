@@ -23,7 +23,8 @@ local LAND_EAST is 0.             // m: landing point, east of the pad
 local LAND_VESSEL is "LZ-1".      // a landed vessel with this name is the landing point
 local FOCUS_DELAY is 20.          // s after the separation: the booster becomes the active vessel
 local FLIP_WAIT is 3.             // s after the separation: start of the flip
-local FLIP_STOP_TIME is 6.        // s: steering stopping time for the flip (larger = faster flip)
+local FLIP_RATE is 8.             // deg/s: turn rate of the flip and of the coast
+local FLIP_TAU is 6.              // s: approach time constant (larger = softer stop)
 local BB_IGNITE_ANGLE is 30.      // deg: boostback ignition inside this pointing error
 local BB_SKIP_DIST is 10000.      // m: no boostback if the impact error is smaller
 local BB_OVERSHOOT is 3000.       // m: the vacuum impact point is this far behind the landing point
@@ -47,6 +48,7 @@ local ENGINE_VAC_KN is 922.7.     // kN: vacuum thrust of one engine
 local ULLAGE_TIME is 4.           // s: longest RCS ullage push
 
 runoncepath("0:/lib_display.ks").
+runoncepath("0:/lib_point.ks").
 
 // ---------------- state ----------------
 local padFile is "1:/f9pad.json".
@@ -327,13 +329,18 @@ if go {
   sas off.
   rcs on.
   lock throttle to thr.
-  lock steering to lookdirup(steerVec, ship:facing:topvector).
+  // With no thrust, the own RCS controller turns the stage: the kOS steering overshoots.
+  // With thrust, the kOS steering and the engine gimbal do it.
+  set PT_RATE to FLIP_RATE.
+  set PT_TAU to FLIP_TAU.
+  pointInit().
   for e in engs { if e:ignition { e:shutdown(). } }
   until time:seconds - tSep > FLIP_WAIT {
+    pointStep(steerVec, ship:facing:topvector).
     focusCheck().
-    wait 0.1.
+    wait 0.
   }
-  set steeringmanager:maxstoppingtime to FLIP_STOP_TIME.
+  pointInit().
 
   // ---------------- boostback burn ----------------
   local ev is vacErr(BB_OVERSHOOT).
@@ -343,10 +350,15 @@ if go {
     until vang(ship:facing:vector, steerVec) < BB_IGNITE_ANGLE or time:seconds - tF > 60 {
       set ev to vacErr(BB_OVERSHOOT).
       if ev:mag > 1 { set steerVec to unit(ev). }
+      pointStep(steerVec, ship:facing:topvector).
+      dispSet("A", "ERROR " + round(ev:mag / 1000) + " km").
+      dispSet("B", "POINT " + round(vang(ship:facing:vector, steerVec)) + " deg").
+      dispDraw().
       focusCheck().
-      showErr(ev).
       wait 0.
     }
+    pointStop().
+    lock steering to lookdirup(steerVec, ship:facing:topvector).
     dispPhase("BOOSTBACK BURN").
     ignite(burnEngs, 1).
     local tIgn is time:seconds.
@@ -389,18 +401,21 @@ if go {
   if doPartEvent("gridfin", "deploy fin") = 0 { brakes on. }
   dispLog("Grid fins out.").
   dispPhase("COAST").
+  pointInit().
   until ship:altitude < ENTRY_ALT and ship:verticalspeed < 0 {
     set steerVec to retro().
+    pointStep(steerVec, ship:facing:topvector).
     focusCheck().
     showErr(vacErr(ENTRY_OVERSHOOT)).
     wait 0.
   }
-  set steeringmanager:maxstoppingtime to 2.
 
   // ---------------- entry burn ----------------
   if ship:altitude > ENTRY_ALT - 15000 and propT() > ENTRY_MIN_PROP and ship:velocity:surface:mag > ENTRY_END_SPEED {
     dispPhase("ENTRY BURN").
     set steerVec to retro().
+    pointStop().
+    lock steering to lookdirup(steerVec, ship:facing:topvector).
     ignite(burnEngs, 1).
     local tE is time:seconds.
     dispLog("Entry burn at " + round(ship:altitude / 1000) + " km, " + round(ship:velocity:surface:mag) + " m/s.").
@@ -422,12 +437,14 @@ if go {
 
   // ---------------- aerodynamic descent ----------------
   dispPhase("AERODYNAMIC DESCENT").
+  pointInit().
   set bnd to ship:bounds.
   until false {
     // no thrust: the air pushes the stage away from the side where the top points
     local ev3 is aeroErr().
     local k3 is clampN(ev3:mag / AERO_GAIN_DIST, 0, 1) * tan(AERO_AOA).
     set steerVec to (retro() - unit(ev3) * k3):normalized.
+    pointStep(steerVec, ship:facing:topvector).
     local vd is -ship:verticalspeed.
     local spd is ship:velocity:surface:mag.
     local aRef is LAND_PLAN * thrustAvail() / ship:mass - 9.81.
@@ -443,6 +460,8 @@ if go {
   // ---------------- landing burn ----------------
   dispPhase("LANDING BURN").
   dispLog("Landing burn at " + round(bnd:bottomaltradar) + " m, " + round(ship:velocity:surface:mag) + " m/s, " + round(aeroErr():mag) + " m error.").
+  pointStop().
+  lock steering to lookdirup(steerVec, ship:facing:topvector).
   set thr to lever(LAND_PLAN).
   ctrEng:activate().
   local tL is time:seconds.
