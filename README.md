@@ -54,9 +54,11 @@ burn and the burn at the apogee with no pilot input.
 ## Thanks
 
 Thank you to PEKKA for the Falcon 9 model. The booster landing uses the
-`Falcon9-PEKKA` craft from PEKKA's mod (`PEKKAsMods`): the stages, the grid
+`Falcon9-PEKKA` craft from [PEKKAsMods](https://github.com/PEKKA-Space/PEKKAsMods): the stages, the grid
 fins, the landing legs and the engines. The model is the work of PEKKA, with
 the licence CC BY 3.0 US. It is not in this repository.
+
+Download the mod from the [PEKKAsMods releases](https://github.com/PEKKA-Space/PEKKAsMods/releases).
 
 ## Licence
 
