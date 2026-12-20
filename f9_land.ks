@@ -54,7 +54,7 @@ local AERO_AOA is 10.             // deg: largest angle of attack in the descent
 local AERO_GAIN_DIST is 1500.     // m: error that gives the largest angle of attack
 local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_LEAD is 2.0.           // s: ignition lead for the engine start
-local LAND_MAX_ALT is 12000.      // m above the landing point: no landing burn above this
+local LAND_MAX_ALT is 25000.      // m above the landing point: no landing burn above this
 local LAND_STOP_H is 30.          // m: ignition when the predicted stop height is below this
 local LAND_TILT is 6.             // deg: largest steering angle in the landing burn
 local LEG_ALT is 400.             // m above the ground: landing legs out
@@ -354,12 +354,31 @@ function landErr {
   until lngL > -180 { set lngL to lngL + 360. }
   return horiz(tgtVec() - latlng(gp:lat, lngL):altitudeposition(tgtAlt)).
 }
+function sonic {
+  // speed of sound at an altitude, m/s
+  parameter altM.
+  return max(295, 340 - 0.0041 * altM).
+}
+function cdRel {
+  // Drag coefficient against its supersonic value, from the Mach number.
+  // The table is from the black box of the second flight: the drag of the
+  // stage decreases much below Mach 1.
+  parameter mach.
+  local ms is list(0.6, 0.65, 0.74, 0.83, 0.92, 1.02, 1.15).
+  local cs is list(0.08, 0.11, 0.35, 0.64, 0.84, 0.95, 1.0).
+  if mach <= ms[0] { return cs[0]. }
+  from { local k is 1. } until k > 6 step { set k to k + 1. } do {
+    if mach <= ms[k] { return cs[k - 1] + (cs[k] - cs[k - 1]) * (mach - ms[k - 1]) / (ms[k] - ms[k - 1]). }
+  }
+  return 1.
+}
 function landStopHeight {
-  // Height above the ground where the speed becomes zero, if the landing burn
-  // starts now. A negative value means that the stage hits the ground.
-  // The simulation has the engine start delay, the thrust at LAND_PLAN, gravity
-  // and the drag. The drag follows air pressure x speed x speed, with the
-  // factor from the measured drag.
+  // Height above the ground where the speed becomes zero, if one engine burns
+  // at the thrust fraction "frac" after "lead" seconds. A negative value means
+  // that the stage cannot stop above the ground.
+  // The simulation has gravity and the drag. The drag follows air pressure x
+  // speed x speed x cdRel, with the factor from the measured drag.
+  parameter frac, lead.
   local vsNow is ship:velocity:surface.
   local hS is bnd:bottomaltradar.
   local altOff is ship:altitude - hS.
@@ -368,20 +387,21 @@ function landStopHeight {
   local sNow is max(1, vsNow:mag).
   local pNow is body:atm:altitudepressure(ship:altitude).
   local kD is 0.
-  if pNow > 0.0001 { set kD to dragA / (pNow * sNow * sNow). }
+  if pNow > 0.0001 { set kD to dragA / (pNow * sNow * sNow * cdRel(sNow / sonic(ship:altitude))). }
   // thrust at sea level: the lowest value, thus the ignition is not late
   local i0 is ctrEng:ispat(0).
   local i1 is ctrEng:ispat(1).
-  local fT is LAND_PLAN * ENGINE_VAC_KN * 0.93.
-  if i0 > 1 and i1 > 1 { set fT to LAND_PLAN * ENGINE_VAC_KN * i1 / i0. }
+  local fT is frac * ENGINE_VAC_KN * 0.93.
+  if i0 > 1 and i1 > 1 { set fT to frac * ENGINE_VAC_KN * i1 / i0. }
   local flow is fT / (max(100, i1) * 9.80665).
   local mS is ship:mass.
   local tS is 0.
   local dtS is 0.5.
-  until tS > 90 {
+  until tS > 120 {
     local sS is max(0.1, sqrt(vDn * vDn + vHz * vHz)).
-    local aAll is kD * body:atm:altitudepressure(hS + altOff) * sS * sS.
-    if tS >= LAND_LEAD {
+    local altS is hS + altOff.
+    local aAll is kD * body:atm:altitudepressure(altS) * sS * sS * cdRel(sS / sonic(altS)).
+    if tS >= lead {
       set aAll to aAll + fT / mS.
       set mS to max(ship:drymass, mS - flow * dtS).
     }
@@ -389,7 +409,7 @@ function landStopHeight {
     local vNew is vDn + (9.81 - aAll * vDn / sS) * dtS.
     set hS to hS - (vDn + vNew) / 2 * dtS.
     set vDn to vNew.
-    if vDn <= 0 or hS < 0 { break. }
+    if vDn <= 0 or hS < -4000 { break. }
     set tS to tS + dtS.
   }
   return hS.
@@ -851,7 +871,7 @@ if go {
     if ship:altitude - tgtAlt < LAND_MAX_ALT and -ship:verticalspeed > 5 {
       if hStop < 1500 or time:seconds - tChk > 0.5 {
         set tChk to time:seconds.
-        set hStop to landStopHeight().
+        set hStop to landStopHeight(LAND_PLAN, LAND_LEAD).
         if hStop < LAND_STOP_H { break. }
       }
     }
@@ -875,6 +895,8 @@ if go {
   local tLegs is 0.
   local spare is false.
   local tdSpeed is 0.
+  local fPlan is LAND_PLAN.
+  local fMin is ctrEng:minthrottle.
   until false {
     local hNow is max(0.1, bnd:bottomaltradar).
     local vs is ship:velocity:surface.
@@ -882,11 +904,22 @@ if go {
     local spd is vs:mag.
     local cosT is max(0.5, vdot(ship:facing:vector, ship:up:vector)).
 
-    // throttle: constant deceleration to zero speed at the ground
-    // The drag does a part of it at high speed.
-    local aNeed is vd * abs(vd) / (2 * max(0.5, hNow - 1)) - dragA * vd / max(1, spd).
-    if hNow < 4 { set aNeed to vd - TOUCHDOWN_SPEED. }
-    set thr to lever(ship:mass * (aNeed + 9.81) / (thrustAvail() * cosT)).
+    // Throttle. High and fast: the simulation gives the stop height for the
+    // planned thrust. The plan changes until the stop height is zero. The
+    // drag is large there and it changes much near Mach 1, thus a simple
+    // formula is not sufficient.
+    // Low and slow: constant deceleration to zero speed at the ground.
+    if hNow > 80 and vd > 25 {
+      set hStop to landStopHeight(fPlan, 0).
+      local aSim is vd * vd / (2 * max(1, hNow - hStop)).
+      local aWant is vd * vd / (2 * max(1, hNow - 2)).
+      set fPlan to clampN(fPlan + 0.7 * (aWant - aSim) * ship:mass / max(1, thrustAvail()), fMin, 1).
+      set thr to lever(fPlan).
+    } else {
+      local aNeed is vd * abs(vd) / (2 * max(0.5, hNow - 1)).
+      if hNow < 4 { set aNeed to vd - TOUCHDOWN_SPEED. }
+      set thr to lever(ship:mass * (aNeed + 9.81) / (thrustAvail() * cosT)).
+    }
 
     // the centre engine did not start: use the two side engines
     if not spare and time:seconds - tL > 3 and engThrust() < 1 {

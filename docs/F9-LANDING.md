@@ -129,7 +129,8 @@ It includes the rotation of the planet.
 
 The landing burn is a hover slam. The script measures the drag from the
 change of the velocity. Then it simulates a burn at 80% thrust with the engine
-start delay, gravity and the drag. The ignition is at the moment when that
+start delay, gravity and the drag. The drag in the simulation changes with the
+Mach number. The ignition is at the moment when that
 burn stops the booster at the ground. The display shows the result as
 `STOP H`.
 
@@ -153,7 +154,7 @@ The values are at the top of `f9_land.ks` and `f9_orbit.ks`.
 | `BB_MIN_PROP` | 16 | Boostback cut-off at this usable propellant mass, t |
 | `RESIDUAL_T` | 6 | Propellant that the engines cannot use, t |
 | `FIN_Q_ON` | 3 | The grid fins steer above this dynamic pressure, kPa |
-| `LAND_MAX_ALT` | 12000 | No landing burn above this height, m |
+| `LAND_MAX_ALT` | 25000 | No landing burn above this height, m |
 | `ENTRY_ALT` | 55000 | Start of the entry burn, m |
 | `ENTRY_END_SPEED` | 600 | End of the entry burn, m/s |
 | `AERO_AOA` | 10 | Largest angle of attack in the descent, deg |
@@ -236,7 +237,8 @@ The second flight was with the RCS controller and the black box.
 | Flip | 21 s to the ignition, no overshoot |
 | Boostback burn | 55 s. The steeper ascent left 40 t of propellant. |
 | Entry burn | It started at 53 km and 1,288 m/s. |
-| End | The booster fell into the sea, about 30 km short of the landing point. |
+| Landing burn | It started at 11.9 km and 699 m/s, with a mass of 48.6 t. The throttle was low for too long. |
+| End | The booster hit the sea at 191 m/s, 32 km short of the landing point. |
 
 The cause was the landing prediction. It applied the rotation of the planet
 to the burn and to the fall, which are already in the frame of the surface.
@@ -245,6 +247,9 @@ That moved the predicted point about 35 km to the west.
 Corrections after that flight:
 
 - The prediction applies the rotation only to the path with no atmosphere.
+- The landing burn simulation uses the drag curve from the black box. The drag decreases much below Mach 1.
+- The simulation also sets the throttle in the landing burn.
+- The landing burn can start below 25 km, for a heavy booster.
 - The prediction of the entry burn uses the real mass and gravity.
 - A large turn goes with the top through the sky.
 - The coast holds a level attitude while the booster climbs.
