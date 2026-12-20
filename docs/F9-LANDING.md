@@ -89,6 +89,10 @@ You can set a different point in two ways:
 A large turn with no thrust goes with the top through the sky. Above 60° of
 error, the aim moves to the up direction.
 
+In the coast, while the booster climbs, the top points against the horizontal
+velocity. That direction is almost fixed, thus the RCS uses little nitrogen.
+After the highest point, the top follows the retrograde direction.
+
 The kOS steering overshoots with RCS only. Thus the script does not use it
 in a coast.
 

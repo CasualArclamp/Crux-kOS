@@ -109,6 +109,16 @@ function retro {
   if vs:mag < 1 { return ship:up:vector. }
   return -vs:normalized.
 }
+function coastAim {
+  // Aim of the coast. While the stage climbs, the retrograde direction is below
+  // the horizon and turns all the time. The top then points against the
+  // horizontal velocity, which is almost a fixed direction, and the RCS is quiet.
+  // After the highest point, the top follows the retrograde direction.
+  if ship:verticalspeed <= 0 { return retro(). }
+  local vh is horiz(ship:velocity:surface).
+  if vh:mag < 20 { return ship:up:vector. }
+  return -vh:normalized.
+}
 function propT {
   // usable propellant, t
   return max(0, ship:mass - ship:drymass - RESIDUAL_T).
@@ -712,7 +722,7 @@ if go {
   dispPhase("COAST").
   if not mjOn { pointInit(). }
   until ship:altitude < ENTRY_ALT and ship:verticalspeed < 0 {
-    set steerVec to retro().
+    set steerVec to coastAim().
     steerTick(false).
     focusCheck().
     showErr(landErr()).
