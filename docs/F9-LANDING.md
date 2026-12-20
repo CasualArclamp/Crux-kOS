@@ -40,7 +40,7 @@ Each stage must have its own kOS processor. The PEKKA stages have one.
 | Flip | Stage 1 | After 3 s, the booster turns to the launch site with RCS. |
 | Boostback burn | Stage 1 | Three engines burn until the impact point is at the landing point. |
 | Vessel change | Stage 1 | After 20 s, the booster becomes the active vessel. |
-| Coast | Stage 1 | The grid fins come out. The booster points engines first. |
+| Coast | Stage 1 | The grid fins come out. The booster turns one time to 40° above the horizon and waits. When the retrograde direction arrives at that attitude, the top follows it. |
 | Entry burn | Stage 1 | At 55 km, three engines burn until the speed is 600 m/s. |
 | Descent | Stage 1 | The booster steers with its angle of attack. |
 | Landing burn | Stage 1 | The centre engine burns. The legs come out at 400 m. |
@@ -469,6 +469,19 @@ Corrections, not flown:
 
 The changes after the seventh flight were in this flight. The pointing error
 stayed at 1° to 5° until the roll started.
+
+## Coast attitude
+
+After the boostback burn, the booster turns one time to a fixed attitude. The
+top points against the horizontal velocity, 40° above the horizon
+(`COAST_HOLD_PITCH`). The RCS is then quiet.
+
+After the highest point, the retrograde direction rises from the horizon.
+About 35 s later it arrives at the hold attitude. From there the top follows
+the retrograde direction to the entry burn. The event list shows this moment.
+
+Before this change, the booster held a level attitude and then followed the
+retrograde direction from the horizon. This change is not flown.
 
 ## Known risks
 

@@ -32,6 +32,7 @@ local FLIP_WAIT is 3.             // s after the separation: start of the flip
 // kOS cannot catch that error, thus the default is false.
 local USE_SMARTASS is false.
 local FLIP_RATE is 8.             // deg/s: turn rate of the flip and of the coast
+local COAST_HOLD_PITCH is 40.      // deg above the horizon: the stage waits here for the retrograde direction
 local COAST_RATE is 2.5.           // deg/s: turn rate after the boostback burn; a slow turn uses little nitrogen
 local RCS_BAND is 1.5.             // deg/s: rate error that gives full RCS thrust
 local RCS_DEAD is 0.12.            // no RCS thrust below this part of full thrust
@@ -111,6 +112,7 @@ local rcW is list(0, 0, 0).
 local finOn is false.
 local finSign is 1.               // the third flight: the normal sign is correct
 local finFlips is 0.
+local coastTrack is false.
 local finRollSign is 1.           // not known: the black box had no roll data until the sixth flight
 local finFail is false.
 local finChkT is 0.
@@ -138,14 +140,21 @@ function retro {
   return -vs:normalized.
 }
 function coastAim {
-  // Aim of the coast. While the stage climbs, the retrograde direction is below
-  // the horizon and turns all the time. The top then points against the
-  // horizontal velocity, which is almost a fixed direction, and the RCS is quiet.
-  // After the highest point, the top follows the retrograde direction.
-  if ship:verticalspeed <= 0 { return retro(). }
+  // Aim of the coast. After the boostback burn the stage turns one time to a
+  // fixed attitude: the top against the horizontal velocity, COAST_HOLD_PITCH
+  // above the horizon. It waits there with a quiet RCS. After the highest
+  // point the retrograde direction rises. When it arrives at the hold
+  // attitude, the top follows it to the entry burn.
+  if coastTrack { return retro(). }
   local vh is horiz(ship:velocity:surface).
   if vh:mag < 20 { return ship:up:vector. }
-  return -vh:normalized.
+  local retroPitch is 90 - vang(ship:up:vector, retro()).
+  if ship:verticalspeed < 0 and retroPitch >= COAST_HOLD_PITCH {
+    set coastTrack to true.
+    evt("Retrograde at the hold attitude. The top follows it.").
+    return retro().
+  }
+  return (-vh:normalized * cos(COAST_HOLD_PITCH) + ship:up:vector * sin(COAST_HOLD_PITCH)):normalized.
 }
 function propT {
   // usable propellant, t
