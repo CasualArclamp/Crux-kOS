@@ -24,7 +24,7 @@ burn and the burn at the apogee with no pilot input.
 | `launch.ks` | Generic ascent to LEO, MEO, HEO, GTO or GEO. |
 | `crux_geo.ks` | Full GEO mission for the Crux launchers. It also releases the satellite. |
 | `apogee.ks` | Apogee burn for a satellite with its own motor. |
-| `f9_orbit.ks`, `f9_land.ks` | Falcon 9 flight with a booster landing at the launch site. Not flown. |
+| `f9_orbit.ks`, `f9_land.ks` | Falcon 9 flight with a booster landing at the launch site. |
 | `lib_display.ks` | Flight display in the kOS terminal. |
 | `lib_point.ks` | Attitude control with RCS for a stage that coasts. |
 | `lib_splash.ks` | Start screen of Crux-OS. |
@@ -50,6 +50,13 @@ burn and the burn at the apogee with no pilot input.
 - Kerbal Space Program 1.12.5
 - Realism Overhaul and Real Solar System
 - kOS 1.3 or later
+
+## Thanks
+
+Thank you to PEKKA for the Falcon 9 model. The booster landing uses the
+`Falcon9-PEKKA` craft from PEKKA's mod (`PEKKAsMods`): the stages, the grid
+fins, the landing legs and the engines. The model is the work of PEKKA, with
+the licence CC BY 3.0 US. It is not in this repository.
 
 ## Licence
 

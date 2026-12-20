@@ -16,7 +16,8 @@ flight landed at 1.5 m/s, 449 m from the landing point. Refer to
 | `boot/f9_stage2.ks` | Stage 2 computer | Boot file. |
 | `boot/f9_booster.ks` | Stage 1 computer | Boot file. It also starts in flight. |
 
-The craft file is not in this repository. It is part of the PEKKA mod.
+The craft file is not in this repository. It is part of the PEKKA mod. Thank you
+to PEKKA for this model.
 
 ## Preparation
 
