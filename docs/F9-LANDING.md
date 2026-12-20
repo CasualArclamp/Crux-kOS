@@ -3,7 +3,8 @@
 The scripts fly a two-stage rocket from the pad. Stage 1 comes back to the
 launch site and lands. They are made for the `Falcon9-PEKKA` craft.
 
-The third flight landed the booster, 717 m from the landing point. Refer to
+The third and the fourth flight landed the booster, 717 m and 2,189 m from
+the landing point. Refer to
 [Third flight](#third-flight) and to [Test status](STATUS.md).
 
 ## Files
@@ -123,7 +124,7 @@ script with the error `Unsupported MechJeb API`. kOS cannot catch that error.
 | Boostback end | Below an error of 15 km, one engine burns at minimum thrust. The cut-off is at the smallest error. |
 | Entry burn | The top points against the velocity. A tilt of 6° or less moves the landing point. |
 | Descent | The top tilts away from the landing point by 10° or less, because the air pushes the stage to the opposite side. |
-| Landing burn | Constant deceleration to zero speed at the ground. The script calculates the necessary thrust from the speed, the height and the drag. |
+| Landing burn | A simulation sets the thrust for zero speed at the ground. Above 25 kPa the air steers the stage, below 6 kPa the tilted thrust steers it. |
 | Last 150 m | The top points up. A small tilt stops the horizontal speed. |
 
 The prediction of the landing point has three parts:
@@ -292,7 +293,9 @@ These corrections are not flown.
 
 The flip and the boostback burn were correct. In the coast, the booster
 rolled at 77° each second and did not find the target. It used the nitrogen
-tank three times.
+tank three times. The entry burn made the attitude correct again, and the
+booster landed at 3.6 m/s, 2,189 m from the landing point. The grid fins held
+the attitude with the normal sign.
 
 The cause was the RCS controller of `lib_point.ks`. In this script it had no
 roll reference, thus it did not see the roll and did not stop it. Its pitch
@@ -303,6 +306,15 @@ three turn rates from the movement of the body axes, turns on the shortest
 way and stops the roll. A small simulation of the control law gives a
 correct 180° turn, also with a start roll of 20° each second. It is not
 flown.
+
+The landing was 2.0 km short and 0.9 km to the side. In the landing burn,
+the script tilted the top to the target. At high dynamic pressure the air
+pushes a tilted stage to the opposite side, and that force was larger than
+the side force of the thrust.
+
+Correction: in the landing burn, above 25 kPa the top tilts away from the
+target, as in the fall with no thrust. Below 6 kPa the top tilts to the
+target. Between these values there is no tilt. It is not flown.
 
 ## Known risks
 

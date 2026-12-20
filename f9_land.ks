@@ -59,6 +59,8 @@ local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_LEAD is 2.0.           // s: ignition lead for the engine start
 local LAND_MAX_ALT is 25000.      // m above the landing point: no landing burn above this
 local LAND_STOP_H is 30.          // m: ignition when the predicted stop height is below this
+local LAND_AERO_Q is 25.           // kPa: above this the air is stronger than the tilted thrust in the landing burn
+local LAND_THRUST_Q is 6.          // kPa: below this the tilted thrust steers
 local LAND_TILT is 8.             // deg: largest steering angle in the landing burn
 local LEG_ALT is 400.             // m above the ground: landing legs out
 local TOUCHDOWN_SPEED is 1.5.     // m/s: descent rate in the last metres
@@ -1020,7 +1022,7 @@ if go {
       set fPlan to clampN(fPlan + 0.7 * (aWant - aSim) * ship:mass / max(1, thrustAvail()), fMin, 1).
       set thr to lever(fPlan).
     } else {
-      local aNeed is vd * abs(vd) / (2 * max(0.5, hNow - 1)).
+      local aNeed is vd * abs(vd) / (2 * max(0.5, hNow - 2.5)).
       if hNow < 4 { set aNeed to vd - TOUCHDOWN_SPEED. }
       set thr to lever(ship:mass * (aNeed + 9.81) / (thrustAvail() * cosT)).
     }
@@ -1037,8 +1039,20 @@ if go {
       // Tilt the thrust to move the landing point. The simulation gives the
       // horizontal travel. A straight line was wrong by 1.7 km on the third flight.
       local ev4 is horiz(tgtVec()) - unit(horiz(vs)) * simReach.
-      local k4 is clampN(ev4:mag / 300, 0, 1) * tan(LAND_TILT).
-      set steerVec to (retro() + unit(ev4) * k4):normalized.
+      // A tilted stage gets two side forces: the thrust pushes to the side of the
+      // top, and the air pushes to the opposite side. At high dynamic pressure
+      // the air is the stronger one (fourth flight: the tilt to the target made
+      // the stage fall 2 km short). Between the two limits there is no tilt.
+      local qK is ship:q * constant:atmtokpa.
+      if qK > LAND_AERO_Q {
+        local k4 is clampN(ev4:mag / AERO_GAIN_DIST, 0, 1) * tan(AERO_AOA).
+        set steerVec to (retro() - unit(ev4) * k4):normalized.
+      } else if qK < LAND_THRUST_Q {
+        local k4 is clampN(ev4:mag / 300, 0, 1) * tan(LAND_TILT).
+        set steerVec to (retro() + unit(ev4) * k4):normalized.
+      } else {
+        set steerVec to retro().
+      }
     } else {
       // last part: stop the horizontal speed, small move to the landing point
       local pe is horiz(tgtVec()).
