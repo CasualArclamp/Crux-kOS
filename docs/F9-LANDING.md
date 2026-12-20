@@ -82,12 +82,16 @@ You can set a different point in two ways:
 
 | Condition | Steering |
 |---|---|
-| The booster is the active vessel and the addon `kOS.MechJeb2.Addon` is installed | MechJeb Smart A.S.S., in surface mode with heading and pitch |
+| `USE_SMARTASS` is true and the booster is the active vessel | MechJeb Smart A.S.S., in surface mode with heading and pitch |
 | If not, in a burn | kOS steering with the engine gimbal |
 | If not, with no thrust | RCS controller of `lib_point.ks` |
 
 The kOS steering overshoots with RCS only. Thus the script does not use it
 in a coast.
+
+`USE_SMARTASS` is false by default. The addon `kOS.MechJeb2.Addon` 0.0.5
+needs MechJeb 2.16.0.0 Dev 2128. With MechJeb 2.15.4, the addon stops the
+script with the error `Unsupported MechJeb API`. kOS cannot catch that error.
 
 ## Guidance
 
@@ -129,7 +133,7 @@ The values are at the top of `f9_land.ks` and `f9_orbit.ks`.
 | `LAND_NORTH`, `LAND_EAST` | 400, 0 | Landing point from the pad, m |
 | `FOCUS_DELAY` | 20 | Time from the separation to the vessel change, s |
 | `FLIP_RATE` | 8 | Turn rate of the flip and of the coast, deg/s |
-| `USE_SMARTASS` | true | Steering with MechJeb Smart A.S.S. |
+| `USE_SMARTASS` | false | Steering with MechJeb Smart A.S.S. |
 | `BLACK_BOX` | true | Flight record in a CSV file |
 | `BB_MIN_PROP` | 16 | Boostback cut-off at this usable propellant mass, t |
 | `RESIDUAL_T` | 6 | Propellant that the engines cannot use, t |

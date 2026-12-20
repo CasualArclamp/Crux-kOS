@@ -27,7 +27,10 @@ local LAND_EAST is 0.             // m: landing point, east of the pad
 local LAND_VESSEL is "LZ-1".      // a landed vessel with this name is the landing point
 local FOCUS_DELAY is 20.          // s after the separation: the booster becomes the active vessel
 local FLIP_WAIT is 3.             // s after the separation: start of the flip
-local USE_SMARTASS is true.        // MechJeb Smart A.S.S. steers when the booster is the active vessel
+// Smart A.S.S. steering needs MechJeb 2.16.0.0 Dev 2128 for the addon kOS.MechJeb2.Addon 0.0.5.
+// With an older MechJeb the addon stops the script with "Unsupported MechJeb API".
+// kOS cannot catch that error, thus the default is false.
+local USE_SMARTASS is false.
 local FLIP_RATE is 8.             // deg/s: turn rate of the flip and of the coast
 local FLIP_TAU is 6.              // s: approach time constant (larger = softer stop)
 local BB_IGNITE_ANGLE is 30.      // deg: boostback ignition inside this pointing error
