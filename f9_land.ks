@@ -57,6 +57,8 @@ local FIN_GAIN is 0.6.
 local FIN_ROLL_BAND is 12.        // deg/s: roll rate that gives the full fin angle. The RCS band was too small for the fins.
 local FIN_ROLL_MAX is 0.4.        // largest roll command to the fins            // part of the full fin angle that the controller can command
 local AERO_AOA is 10.             // deg: largest angle of attack in the descent
+local AERO_Q_REF is 20.           // kPa: above this, the angle of attack decreases as 1/q (same side force)
+local AERO_SMOOTH is 1.5.         // s: time constant of the steering offset in the descent
 local AERO_GAIN_DIST is 500.     // m: error that gives the largest angle of attack
 local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_LEAD is 2.0.           // s: ignition lead for the engine start
@@ -576,24 +578,9 @@ function finSteer {
     set finRollT to time:seconds.
     set finRollRef to rr.
   }
-  if time:seconds - finChkT > 4 {
-    if errNow > 8 and errNow > finChkErr + 3 {
-      if finFlips = 0 {
-        set finFlips to 1.
-        set finSign to -finSign.
-        pointInit().
-        evt("Grid fins: control sign changed.").
-      } else {
-        set finFail to true.
-        set finOn to false.
-        rcs on.
-        pointInit().
-        evt("Grid fins do not hold. RCS on.").
-      }
-    }
-    set finChkT to time:seconds.
-    set finChkErr to errNow.
-  }
+  // No automatic sign change for pitch and yaw: four flights proved the sign.
+  // On the seventh flight a fast change of the steering command looked like a
+  // wrong sign. The sign change then made the booster go out of control.
 }
 function rcCmd {
   // control command with a dead band
@@ -1000,11 +987,17 @@ if go {
   if not mjOn { pointInit(). }
   set bnd to ship:bounds.
   local tChk is 0.
+  local aeroOff is V(0, 0, 0).
+  local aeroOffT is time:seconds.
   until false {
     // no thrust: the air pushes the stage away from the side where the top points
     local ev3 is aeroErr().
-    local k3 is clampN(ev3:mag / AERO_GAIN_DIST, 0, 1) * tan(AERO_AOA).
-    set steerVec to (retro() - unit(ev3) * k3):normalized.
+    local aoa3 is AERO_AOA * min(1, AERO_Q_REF / max(1, ship:q * constant:atmtokpa)).
+    local k3 is clampN(ev3:mag / AERO_GAIN_DIST, 0, 1) * tan(aoa3).
+    local tNow3 is time:seconds.
+    set aeroOff to aeroOff + (-unit(ev3) * k3 - aeroOff) * min(1, (tNow3 - aeroOffT) / AERO_SMOOTH).
+    set aeroOffT to tNow3.
+    set steerVec to (retro() + aeroOff):normalized.
     steerTick(false).
     // Hover slam: the engine cannot hold a hover, thus an early ignition stops
     // the stage above the ground. The ignition is at the last possible moment:
@@ -1082,7 +1075,7 @@ if go {
       // the stage fall 2 km short). Between the two limits there is no tilt.
       local qK is ship:q * constant:atmtokpa.
       if qK > LAND_AERO_Q {
-        local k4 is clampN(ev4:mag / AERO_GAIN_DIST, 0, 1) * tan(AERO_AOA).
+        local k4 is clampN(ev4:mag / AERO_GAIN_DIST, 0, 1) * tan(AERO_AOA * min(1, AERO_Q_REF / max(1, ship:q * constant:atmtokpa))).
         set steerVec to (retro() - unit(ev4) * k4):normalized.
       } else if qK < LAND_THRUST_Q {
         local k4 is clampN(ev4:mag / 300, 0, 1) * tan(LAND_TILT).

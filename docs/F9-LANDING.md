@@ -3,8 +3,8 @@
 The scripts fly a two-stage rocket from the pad. Stage 1 comes back to the
 launch site and lands. They are made for the `Falcon9-PEKKA` craft.
 
-The booster landed on the third, fourth, fifth and sixth flight. The sixth
-flight landed at 1.5 m/s, 449 m from the landing point. Refer to
+The booster landed on the third to the seventh flight. The best result is
+the fifth flight: 1.6 m/s, 378 m from the landing point. Refer to
 [Third flight](#third-flight) and to [Test status](STATUS.md).
 
 ## Files
@@ -408,6 +408,38 @@ landing:
 The estimate is not flown, and its error can be 3 t. `RESERVE_PCT` in
 `f9_orbit.ks` is now 17. Go to 16 only after a flight at 17 confirms the
 estimate.
+
+## Seventh flight
+
+The first flight with a reserve of 17%. The booster landed at 1.3 m/s, but
+3,190 m from the landing point.
+
+| Step | Result |
+|---|---|
+| Entry burn prediction | Error 194 m before the burn, 646 m after it. Better than 95 m and 949 m. |
+| Grid fins, 30 km to 12 km | The predicted error decreased from 565 m to 148 m |
+| 12 km, 79 kPa | The pointing error increased from 6° to 27° in 3 s |
+| Sign change of the fins | Automatic, and wrong. The booster went out of control. |
+| RCS | On again at 65 kPa. It used 500,000 units of nitrogen with no effect. |
+| Path | The booster flew at 30° to its path and went 3 km past the point |
+| Landing burn | From 3.8 km at 315 m/s, 6.3 t of propellant |
+| Usable propellant after the landing | 10.1 t. The air did the work of a normal landing burn. |
+
+Cause: the lighter booster starts the landing burn later, thus the fins steer
+at a higher dynamic pressure. There, 10° of angle of attack moves the
+predicted point 300 m each second. The error went through zero, and the
+steering command changed by 20° in a short time. The script took that for a
+wrong fin sign and changed the sign.
+
+Corrections, not flown:
+
+- No automatic sign change for pitch and yaw. Four flights proved the sign.
+- Above 20 kPa the angle of attack decreases as 1/q. The side force stays the same.
+- The steering offset has a time constant of 1.5 s.
+
+This flight used the script from before the roll correction, thus the black
+box has no roll data. A normal landing with this reserve leaves about 5 t.
+That value is an estimate.
 
 ## Known risks
 
