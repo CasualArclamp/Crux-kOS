@@ -54,8 +54,9 @@ local ENTRY_TILT is 6.            // deg: largest steering angle in the entry bu
 local FIN_Q_ON is 3.              // kPa: above this dynamic pressure the grid fins steer and the RCS is off
 local FIN_Q_OFF is 1.5.           // kPa: below this the RCS steers again
 local FIN_GAIN is 0.6.
-local FIN_ROLL_BAND is 12.        // deg/s: roll rate that gives the full fin angle. The RCS band was too small for the fins.
-local FIN_ROLL_MAX is 0.4.        // largest roll command to the fins            // part of the full fin angle that the controller can command
+local FIN_ROLL_K is 8.5.          // deg/s of roll for each kPa that gives a roll command of 1 (loop gain about 1 /s)
+local FIN_ROLL_STOP is 15.        // deg/s: above this roll rate the fins get no roll command
+local FIN_ROLL_MAX is 0.1.        // largest roll command to the fins
 local AERO_AOA is 10.             // deg: largest angle of attack in the descent
 local AERO_Q_REF is 20.           // kPa: above this, the angle of attack decreases as 1/q (same side force)
 local AERO_SMOOTH is 1.5.         // s: time constant of the steering offset in the descent
@@ -111,9 +112,6 @@ local finOn is false.
 local finSign is 1.               // the third flight: the normal sign is correct
 local finFlips is 0.
 local finRollSign is 1.           // not known: the black box had no roll data until the sixth flight
-local finRollFlips is 0.
-local finRollT is 0.
-local finRollRef is 0.
 local finFail is false.
 local finChkT is 0.
 local finChkErr is 0.
@@ -545,8 +543,6 @@ function finSteer {
       rcs off.
       set finChkT to time:seconds.
       set finChkErr to errNow.
-      set finRollT to time:seconds.
-      set finRollRef to abs(rcW[2]).
       evt("Grid fins steer. RCS off.").
     }
     return.
@@ -558,26 +554,17 @@ function finSteer {
   }
   set ship:control:pitch to finSign * FIN_GAIN * ship:control:pitch.
   set ship:control:yaw to finSign * FIN_GAIN * ship:control:yaw.
-  // Roll: a small command against the measured roll rate. The RCS command is
-  // too strong for the fins: on the sixth flight the booster rolled before
-  // the landing burn.
-  set ship:control:roll to finRollSign * max(-FIN_ROLL_MAX, min(FIN_ROLL_MAX, -rcW[2] / FIN_ROLL_BAND)).
-  if time:seconds - finRollT > 2 {
-    local rr is abs(rcW[2]).
-    if finRollSign <> 0 and rr > 6 and rr > finRollRef + 3 {
-      // The roll rate grows against the command: the sign is wrong.
-      if finRollFlips = 0 {
-        set finRollFlips to 1.
-        set finRollSign to -finRollSign.
-        evt("Grid fins: roll sign changed at " + round(rcW[2], 1) + " deg/s.").
-      } else {
-        set finRollSign to 0.
-        evt("Grid fins: no roll command.").
-      }
-    }
-    set finRollT to time:seconds.
-    set finRollRef to rr.
+  // Roll. The eighth flight measured the fins: a roll command of 1 gives about
+  // 8.5 deg/s2 for each kPa. The control loop has a delay of about 0.15 s, thus
+  // a strong command makes the roll oscillate and grow (310 deg/s on that
+  // flight). The command is weak, and it decreases with the dynamic pressure.
+  // The air stops a roll without help in about 6 s. Thus above FIN_ROLL_STOP
+  // the fins get no roll command for the remaining flight.
+  if abs(rcW[2]) > FIN_ROLL_STOP and finRollSign <> 0 {
+    set finRollSign to 0.
+    evt("Grid fins: roll " + round(rcW[2], 1) + " deg/s. No roll command.").
   }
+  set ship:control:roll to finRollSign * max(-FIN_ROLL_MAX, min(FIN_ROLL_MAX, -rcW[2] / (FIN_ROLL_K * max(1, qK)))).
   // No automatic sign change for pitch and yaw: four flights proved the sign.
   // On the seventh flight a fast change of the steering command looked like a
   // wrong sign. The sign change then made the booster go out of control.

@@ -35,7 +35,7 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | Warp when the stage is still | The first limit was too strict. The new limit is not flown. |
 | Stage computer off after the release | New. |
 | Four boosters | Two boosters use the same logic. |
-| Falcon 9 booster landing accuracy | Seventh flight (reserve 17%): control lost at 79 kPa, landed 3,190 m from the point. The corrections are not flown. Refer to [Falcon 9 booster landing](F9-LANDING.md). |
+| Falcon 9 booster landing accuracy | Eighth flight (reserve 17%): the fin roll control was unstable (310° each second), landed 974 m from the point. The correction is not flown. Refer to [Falcon 9 booster landing](F9-LANDING.md). |
 | Steeper ascent with a stage 1 reserve | New. |
 
 ## Known limits

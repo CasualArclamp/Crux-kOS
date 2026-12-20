@@ -441,6 +441,35 @@ This flight used the script from before the roll correction, thus the black
 box has no roll data. A normal landing with this reserve leaves about 5 t.
 That value is an estimate.
 
+## Eighth flight
+
+The first flight with roll data. The booster landed at 1.3 m/s, 974 m from
+the landing point.
+
+| Time | Dynamic pressure | Roll rate | Event |
+|---|---|---|---|
+| 280 s to 297 s | 3 to 32 kPa | Below 0.5° each second | The fins steer. The predicted error decreases from 599 m to 170 m. |
+| 299.6 s | 42 kPa | 7° each second | The roll command is at its limit |
+| 301.0 s | 50 kPa | 43° each second | Automatic roll sign change |
+| 303.0 s | 62 kPa | 310° each second, opposite direction | The roll command becomes zero |
+| 303 s to 316 s | 62 to 84 kPa | Decreases to 39° each second | The pointing error is 11° to 17° |
+
+Cause: the roll control of the fins was unstable. The roll rate changed by
+350° each second in 2 s at a command of 0.4. Thus a command of 1 gives about
+8.5°/s² for each kPa. With the delay of the control loop, the command of the
+seventh and eighth flight was 30 times too strong. The roll then came from
+the control, not from the air. With no command, the air stopped the roll
+with a time constant of about 6 s.
+
+Corrections, not flown:
+
+- The roll command is weak and decreases as 1/q. Its limit is 0.1.
+- Above a roll rate of 15° each second, the fins get no roll command for the remaining flight.
+- No automatic roll sign change.
+
+The changes after the seventh flight were in this flight. The pointing error
+stayed at 1° to 5° until the roll started.
+
 ## Known risks
 
 - The engines have a limited number of ignitions. The centre engine uses four.
