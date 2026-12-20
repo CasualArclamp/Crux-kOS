@@ -24,6 +24,7 @@ burn and the burn at the apogee with no pilot input.
 | `launch.ks` | Generic ascent to LEO, MEO, HEO, GTO or GEO. |
 | `crux_geo.ks` | Full GEO mission for the Crux launchers. It also releases the satellite. |
 | `apogee.ks` | Apogee burn for a satellite with its own motor. |
+| `f9_orbit.ks`, `f9_land.ks` | Falcon 9 flight with a booster landing at the launch site. Not flown. |
 | `lib_display.ks` | Flight display in the kOS terminal. |
 | `lib_point.ks` | Attitude control with RCS for a stage that coasts. |
 | `lib_splash.ks` | Start screen of Crux-OS. |
@@ -39,6 +40,7 @@ burn and the burn at the apogee with no pilot input.
 - [Guidance methods](docs/GUIDANCE.md)
 - [Crux GEO mission](docs/CRUX-GEO.md)
 - [Apogee script](docs/APOGEE.md)
+- [Falcon 9 booster landing](docs/F9-LANDING.md)
 - [Craft files](docs/CRAFT.md)
 - [Settings](docs/SETTINGS.md)
 - [Test status](docs/STATUS.md)

@@ -194,6 +194,7 @@ runpath("0:/launch.ks", lexicon("stages", 2, "type", 4, "park", 185, "finalap", 
 | `akm` | Delta-v of the apogee motor, m/s |
 | `fair` | Fairing release altitude, km |
 | `gmax` | Acceleration limit, g |
+| `reserve` | Stage 1 propellant to keep for a landing, % |
 
 If the `type` key is absent, the script uses the custom mode with no
 questions.

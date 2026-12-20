@@ -5,7 +5,8 @@
 //   1. Lift-off, roll program, pitch program with a limit on the angle of attack.
 //   2. Booster separation. Optional: low core thrust while the boosters burn.
 //   3. Climb-rate limit, so that a strong lower stage does not climb above the target.
-//   4. Staging with RCS ullage before each ignition.
+//   4. Staging with RCS ullage before each ignition. Optional: an early cut-off
+//      of stage 1 that keeps propellant for a landing.
 //   5. Closed-loop guidance on the last launcher stage to a circular parking orbit.
 //   6. Optional: a transfer burn that lifts the apogee.
 //   7. Optional: a circular burn at the apogee, with or without a plane change.
@@ -19,7 +20,7 @@
 
 // Optional: a lexicon with answers. Then the script asks no questions.
 // Keys: stages, burnt, boosters, corethr, type, park, inc, finalap, circ,
-//       waitorbits, akm, fair, gmax.
+//       waitorbits, akm, fair, gmax, reserve.
 parameter preset is lexicon().
 
 // ---------------- settings that you can change ----------------
@@ -100,6 +101,11 @@ local corePct is 100.
 local coreAfter is 50.
 if nBoosters > 0 and (preset:length = 0 or preset:haskey("corethr")) {
   set corePct to clamp(ask("Core engine thrust while the boosters burn, % (100 = full)", 100, "corethr"), 1, 100).
+}
+// Reusable stage 1: the engines stop when this part of the propellant remains.
+local reservePct is 0.
+if preset:length = 0 or preset:haskey("reserve") {
+  set reservePct to clamp(ask("Stage 1 propellant to keep for a landing, % (0 = none)", 0, "reserve"), 0, 60).
 }
 // Orbit type. It sets the defaults of the next questions.
 //   circMode: 0 = no burn at the apogee, 1 = circular, same inclination, 2 = circular at 0 deg
@@ -227,6 +233,29 @@ function setCoreLimit {
     }
   }
 }
+local coreTanks is list().
+function coreProp {
+  // propellant fraction of the tanks that feed the core engines (1 = full)
+  if coreTanks:length = 0 {
+    local lo is 9999.
+    for e in engs { if e:ignition { set lo to min(lo, e:decoupledin). } }
+    for e in engs {
+      if e:ignition and e:decoupledin = lo {
+        local p is e.
+        until p:wetmass - p:drymass > 1 or not p:hasparent { set p to p:parent. }
+        if p:wetmass - p:drymass > 1 and not coreTanks:contains(p) { coreTanks:add(p). }
+      }
+    }
+  }
+  local cur is 0.
+  local cap is 0.
+  for p in coreTanks {
+    set cur to cur + p:mass - p:drymass.
+    set cap to cap + p:wetmass - p:drymass.
+  }
+  if cap < 0.001 { return 1. }
+  return cur / cap.
+}
 function doStage {
   wait until stage:ready.
   stage.
@@ -259,6 +288,20 @@ function releaseFairings {
   }
   for m in ship:modulesnamed("ProceduralFairingDecoupler") {
     if m:hasevent("jettison fairing") { m:doevent("jettison fairing"). }
+  }
+  // A fairing part with its own decoupler and no fairing module (PEKKA parts).
+  // Part events work also when this vessel is not the active vessel.
+  for p in ship:parts {
+    if p:name:contains("fairing") and p:hasmodule("ModuleDecouple") {
+      for mn in p:modules {
+        if mn:contains("ModuleEngines") {
+          local em is p:getmodule(mn).
+          if em:hasevent("activate engine") { em:doevent("activate engine"). }
+        }
+      }
+      local dm is p:getmodule("ModuleDecouple").
+      if dm:hasevent("decouple") { dm:doevent("decouple"). }
+    }
   }
 }
 function compassOf {
@@ -487,6 +530,11 @@ until done {
       setCoreLimit(corePct).
       set coreLimited to true.
       dispLog("Core engine throttle down to " + round(corePct) + " %.").
+    }
+    if reservePct > 0 and stagesDone = 0 and not earlyCut and not inFlight and coreProp() <= reservePct / 100 {
+      set earlyCut to true.
+      dispLog("Stage 1 cut-off: " + round(reservePct) + " % of the propellant stays for the landing.").
+      for e in engs { if e:ignition and not e:flameout { e:shutdown(). } }
     }
     if nBoosters > 0 and stagesDone = 0 and boosterFlameout() and not boosterHandled {
       dispLog("Booster burn-out. Separation.").
