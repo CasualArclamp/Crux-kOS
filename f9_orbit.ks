@@ -11,7 +11,7 @@
 
 // ---------------- settings that you can change ----------------
 local PARK_KM is 200.        // km: altitude of the parking orbit
-local RESERVE_PCT is 20.     // %: stage 1 propellant that stays for the landing
+local RESERVE_PCT is 17.     // %: stage 1 propellant that stays for the landing
 local FAIRING_KM is 110.     // km: fairing release altitude
 local G_MAX is 4.5.          // g: acceleration limit
 

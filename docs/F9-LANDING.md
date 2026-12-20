@@ -360,6 +360,38 @@ and the result is the same as on the fifth flight.
 The two flights agree. If the next flight shows the same change of the
 predicted error at the entry burn, the correction does not work.
 
+## Propellant budget
+
+The tool `tools/f9_budget.py` collates the black box files. These are the four
+landings with a reserve of 20%. All values are usable kerolox in tonnes.
+
+| Flight | At separation | Boostback | Entry | Landing | Left |
+|---|---|---|---|---|---|
+| 3 | 79.0 | 40.8 | 15.5 | 13.5 | 9.2 |
+| 4 | 79.0 | 41.0 | 16.7 | 12.0 | 9.3 |
+| 5 | 79.0 | 41.7 | 15.4 | 12.1 | 9.7 |
+| 6 | 79.0 | 41.7 | 15.5 | 12.1 | 9.7 |
+
+The mass ratios of the three burns are 1.67, 1.33 and 1.35. Their product is
+3.0. Thus one tonne that lands costs three tonnes at the separation.
+
+The 9.7 t that stay in the tanks cost about 29 t at the separation. A lower
+reserve does not give all of that to stage 2: a later separation is faster
+and farther away, thus the boostback burn and the entry burn become larger.
+
+An estimate with these mass ratios, for 3 t of usable propellant at the
+landing:
+
+| Reserve | Estimated usable propellant at the landing |
+|---|---|
+| 20% | 9.7 t (measured) |
+| 17% | About 5 t |
+| 16% | About 3 t |
+
+The estimate is not flown, and its error can be 3 t. `RESERVE_PCT` in
+`f9_orbit.ks` is now 17. Go to 16 only after a flight at 17 confirms the
+estimate.
+
 ## Known risks
 
 - The engines have a limited number of ignitions. The centre engine uses four.
