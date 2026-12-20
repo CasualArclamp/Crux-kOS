@@ -343,8 +343,9 @@ These corrections are not flown.
 
 ## Sixth flight
 
-The sixth flight started before the corrections of the fifth flight were on
-disk. Thus it repeats the fifth flight with the same script.
+The sixth flight probably started before the corrections of the fifth flight
+were on disk. The script was saved less than one minute before the lift-off,
+and the result is the same as on the fifth flight.
 
 | Item | Fifth flight | Sixth flight |
 |---|---|---|
@@ -356,8 +357,8 @@ disk. Thus it repeats the fifth flight with the same script.
 | Nitrogen at the landing | 51% | 57% |
 | Usable propellant after the landing | 10.3 t | 10.4 t |
 
-The two flights agree. The error is the same each time, thus the corrections
-of the fifth flight are the correct ones to test next.
+The two flights agree. If the next flight shows the same change of the
+predicted error at the entry burn, the correction does not work.
 
 ## Known risks
 
