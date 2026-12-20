@@ -428,6 +428,16 @@ function mjPoint {
     set mjPit to pit.
   }
 }
+function overTop {
+  // A large turn goes with the top through the sky, not through the ground.
+  // Above 60 deg of error, the aim moves to the up direction. The aim comes
+  // back to the target while the error decreases.
+  parameter tgtDir.
+  local ang is vang(ship:facing:vector, tgtDir).
+  if ang < 60 { return tgtDir. }
+  local w is clampN((ang - 60) / 60, 0, 1.5).
+  return (tgtDir:normalized + ship:up:vector * w):normalized.
+}
 function steerTick {
   // Call it in each loop. burn = true while the engines burn.
   // Order: Smart A.S.S., or else the kOS steering in a burn and the own RCS controller in a coast.
@@ -437,7 +447,7 @@ function steerTick {
     mjPoint().
     return.
   }
-  if not burn { pointStep(steerVec, ship:facing:topvector). }
+  if not burn { pointStep(overTop(steerVec), ship:facing:topvector). }
 }
 function bbOk {
   // the archive needs a radio link

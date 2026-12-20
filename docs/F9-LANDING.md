@@ -86,6 +86,9 @@ You can set a different point in two ways:
 | If not, in a burn | kOS steering with the engine gimbal |
 | If not, with no thrust | RCS controller of `lib_point.ks` |
 
+A large turn with no thrust goes with the top through the sky. Above 60° of
+error, the aim moves to the up direction.
+
 The kOS steering overshoots with RCS only. Thus the script does not use it
 in a coast.
 
