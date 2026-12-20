@@ -59,7 +59,7 @@ local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_LEAD is 2.0.           // s: ignition lead for the engine start
 local LAND_MAX_ALT is 25000.      // m above the landing point: no landing burn above this
 local LAND_STOP_H is 30.          // m: ignition when the predicted stop height is below this
-local LAND_TILT is 6.             // deg: largest steering angle in the landing burn
+local LAND_TILT is 8.             // deg: largest steering angle in the landing burn
 local LEG_ALT is 400.             // m above the ground: landing legs out
 local TOUCHDOWN_SPEED is 1.5.     // m/s: descent rate in the last metres
 local ENGINE_VAC_KN is 922.7.     // kN: vacuum thrust of one engine
@@ -95,8 +95,9 @@ local hStop is 99999.
 local entryDone is false.
 local errC is V(0, 0, 0).
 local errCT is 0.
+local simReach is 0.
 local finOn is false.
-local finSign is -1.              // the stage flies engines first, thus the fins work in reverse
+local finSign is 1.               // the third flight: the normal sign is correct
 local finFlips is 0.
 local finFail is false.
 local finChkT is 0.
@@ -402,6 +403,7 @@ function landStopHeight {
   local mS is ship:mass.
   local tS is 0.
   local dtS is 0.5.
+  local reachS is 0.
   until tS > 120 {
     local sS is max(0.1, sqrt(vDn * vDn + vHz * vHz)).
     local altS is hS + altOff.
@@ -410,13 +412,16 @@ function landStopHeight {
       set aAll to aAll + fT / mS.
       set mS to max(ship:drymass, mS - flow * dtS).
     }
-    set vHz to max(0, vHz - aAll * vHz / sS * dtS).
+    local vHzNew is max(0, vHz - aAll * vHz / sS * dtS).
+    set reachS to reachS + (vHz + vHzNew) / 2 * dtS.
+    set vHz to vHzNew.
     local vNew is vDn + (9.81 - aAll * vDn / sS) * dtS.
     set hS to hS - (vDn + vNew) / 2 * dtS.
     set vDn to vNew.
     if vDn <= 0 or hS < -4000 { break. }
     set tS to tS + dtS.
   }
+  set simReach to reachS.
   return hS.
 }
 function landErrSlow {
@@ -449,6 +454,8 @@ function aeroErr {
   local vs is ship:velocity:surface.
   local vh is horiz(vs).
   local reach is unpoweredReach(vs:mag, -ship:verticalspeed, vh:mag, ship:altitude - tgtAlt).
+  // near the ignition of the landing burn, the simulation gives a better value
+  if hStop < 3000 and simReach > 0 { set reach to simReach. }
   return horiz(tgtVec()) - unit(vh) * reach.
 }
 function mjTry {
@@ -574,7 +581,7 @@ function bbStart {
   if not BLACK_BOX or not homeconnection:isconnected { return. }
   if not exists("0:/logs") { createdir("0:/logs"). }
   set bbFile to "0:/logs/f9_booster_" + round(time:seconds) + ".csv".
-  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,stop_h,fin,rcs_gas,event" to bbFile.
+  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,stop_h,fin,rcs_gas,tgt_north,tgt_east,event" to bbFile.
 }
 function bbRow {
   parameter errM, txt.
@@ -592,7 +599,7 @@ function bbRow {
     + "," + round(90 - vang(ship:up:vector, ship:facing:vector), 1) + "," + round(hdg, 1)
     + "," + round(vang(ship:facing:vector, steerVec), 1) + "," + round(ship:mass, 2) + "," + round(propT(), 2)
     + "," + round(engThrust()) + "," + round(thr, 2) + "," + round(ship:q * constant:atmtokpa, 2)
-    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + round(hStop) + "," + finTxt + "," + round(gasNow()) + "," + txt to bbFile.
+    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + round(hStop) + "," + finTxt + "," + round(gasNow()) + "," + round(vdot(tgtVec(), ship:north:vector)) + "," + round(vdot(tgtVec(), east)) + "," + txt to bbFile.
 }
 function evt {
   // event: to the display and to the black box
@@ -954,8 +961,9 @@ if go {
 
     // steering
     if spd > 60 and hNow > 150 {
-      // straight-line prediction: tilt the thrust to move the landing point
-      local ev4 is horiz(tgtVec()) - horiz(vs) * (hNow / max(1, vd)).
+      // Tilt the thrust to move the landing point. The simulation gives the
+      // horizontal travel. A straight line was wrong by 1.7 km on the third flight.
+      local ev4 is horiz(tgtVec()) - unit(horiz(vs)) * simReach.
       local k4 is clampN(ev4:mag / 300, 0, 1) * tan(LAND_TILT).
       set steerVec to (retro() + unit(ev4) * k4):normalized.
     } else {

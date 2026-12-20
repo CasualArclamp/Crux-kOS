@@ -3,8 +3,8 @@
 The scripts fly a two-stage rocket from the pad. Stage 1 comes back to the
 launch site and lands. They are made for the `Falcon9-PEKKA` craft.
 
-One flight is complete. Refer to [First flight](#first-flight) and to
-[Test status](STATUS.md).
+The third flight landed the booster, 717 m from the landing point. Refer to
+[Third flight](#third-flight) and to [Test status](STATUS.md).
 
 ## Files
 
@@ -262,6 +262,29 @@ Corrections after that flight:
 - The coast holds a level attitude while the booster climbs.
 - The grid fins steer in the atmosphere.
 - The landing point is 100 m west of the pad.
+
+These corrections are not flown.
+
+## Third flight
+
+The booster landed.
+
+| Step | Result |
+|---|---|
+| Flip | Over the top, 16 s to the ignition |
+| Boostback burn | 57 s. Predicted error 0.4 km at the cut-off. |
+| Coast | The nitrogen became empty two times. The user filled the tank. |
+| Entry burn | From 1,304 m/s at 54 km to 599 m/s at 35 km |
+| Grid fins | The reversed sign made the error larger. The script changed the sign, and the fins then held the attitude. |
+| Landing burn | 59 s at 69% thrust, from 20 km. The predicted stop height stayed between 0 and 7 m. |
+| Touchdown | 3.7 m/s, 717 m from the landing point, with 9.8 t of usable propellant |
+
+Corrections after that flight:
+
+- The RCS control uses much less nitrogen. Refer to [Steering](#steering).
+- The grid fins start with the normal sign.
+- The landing burn steers with the horizontal travel from the simulation. The straight-line estimate was wrong by about 1.7 km.
+- The black box records the direction to the landing point.
 
 These corrections are not flown.
 
