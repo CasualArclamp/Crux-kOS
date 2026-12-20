@@ -22,8 +22,8 @@
 parameter takeFocus is 1.
 
 // ---------------- settings that you can change ----------------
-local LAND_NORTH is 400.          // m: landing point, north of the pad
-local LAND_EAST is 0.             // m: landing point, east of the pad
+local LAND_NORTH is 0.            // m: landing point, north of the pad
+local LAND_EAST is -100.           // m: landing point, east of the pad
 local LAND_VESSEL is "LZ-1".      // a landed vessel with this name is the landing point
 local FOCUS_DELAY is 20.          // s after the separation: the booster becomes the active vessel
 local FLIP_WAIT is 3.             // s after the separation: start of the flip
@@ -42,12 +42,14 @@ local ENTRY_ALT is 55000.         // m: start of the entry burn
 local ENTRY_END_SPEED is 600.     // m/s: end of the entry burn
 local ENTRY_MAX_TIME is 25.       // s: longest entry burn
 local ENTRY_MIN_PROP is 6.        // t: entry burn cut-off at this propellant mass
-local ENTRY_DECEL is 55.          // m/s2: mean deceleration of the entry burn, for the prediction
 local AERO_TAU_SPEED is 750.      // m/s: lowest speed in the path-turn estimate of the descent
 local BLACK_BOX is true.           // record the flight in 0:/logs/f9_booster_<time>.csv
 local BB_PERIOD is 0.5.           // s: time between two records
 local RESIDUAL_T is 6.            // t: propellant that the engines cannot use, with the nitrogen
 local ENTRY_TILT is 6.            // deg: largest steering angle in the entry burn
+local FIN_Q_ON is 3.              // kPa: above this dynamic pressure the grid fins steer and the RCS is off
+local FIN_Q_OFF is 1.5.           // kPa: below this the RCS steers again
+local FIN_GAIN is 0.6.            // part of the full fin angle that the controller can command
 local AERO_AOA is 10.             // deg: largest angle of attack in the descent
 local AERO_GAIN_DIST is 1500.     // m: error that gives the largest angle of attack
 local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
@@ -87,6 +89,13 @@ local dragT is 0.
 local bbFile is "".
 local bbT is 0.
 local hStop is 99999.
+local entryDone is false.
+local finOn is false.
+local finSign is -1.              // the stage flies engines first, thus the fins work in reverse
+local finFlips is 0.
+local finFail is false.
+local finChkT is 0.
+local finChkErr is 0.
 
 // ---------------- helper functions ----------------
 function clampN {
@@ -213,11 +222,15 @@ function shutAll {
 function ignite {
   // RCS ullage, then ignition of the engines in the list
   parameter es, frac.
-  rcs on.
-  set ship:control:fore to 1.
   local t0 is time:seconds.
-  wait 0.8.
-  local stable is false.
+  local stable is true.
+  for e in es { if e:fuelstability < 0.98 { set stable to false. } }
+  // no ullage push when the propellant is already stable, for example in a fall through the air
+  if not stable {
+    rcs on.
+    set ship:control:fore to 1.
+    wait 0.8.
+  }
   until stable or time:seconds - t0 > ULLAGE_TIME {
     set stable to true.
     for e in es { if e:fuelstability < 0.98 { set stable to false. } }
@@ -322,19 +335,22 @@ function landErr {
   local tB is 0.
   local dB is 0.
   local hB is rVec:mag - body:radius.
-  if s0 > ENTRY_END_SPEED and hB > ENTRY_ALT - 15000 {
+  if s0 > ENTRY_END_SPEED and not entryDone {
     set s1 to ENTRY_END_SPEED.
-    set tB to (s0 - s1) / ENTRY_DECEL.
+    // thrust of the burn engines at the mass of this moment, less gravity along the path
+    local aE is max(5, burnEngs:length * ENGINE_VAC_KN / ship:mass - 9.81 * sinG).
+    set tB to (s0 - s1) / aE.
     set dB to (s0 + s1) / 2 * tB.
     set hB to hB - dB * sinG.
   }
   // fall with no thrust
   local hFall is hB - tgtAlt.
   local reach is unpoweredReach(s1, s1 * sinG, s1 * cosG, hFall).
-  local tL is tE - t0 + tB + hFall / max(1, s1 * sinG).
   local pL is pE + horDir * (dB * cosG + reach).
   local gp is body:geopositionof(pL).
-  local lngL is gp:lng - 360 * tL / body:rotationperiod.
+  // The planet turns only under the first part, which is in the fixed frame.
+  // The burn and the fall use the velocity against the surface.
+  local lngL is gp:lng - 360 * (tE - t0) / body:rotationperiod.
   until lngL > -180 { set lngL to lngL + 360. }
   return horiz(tgtVec() - latlng(gp:lat, lngL):altitudeposition(tgtAlt)).
 }
@@ -448,6 +464,52 @@ function overTop {
   local w is clampN((ang - 60) / 60, 0, 1.5).
   return (tgtDir:normalized + ship:up:vector * w):normalized.
 }
+function finSteer {
+  // In the atmosphere the grid fins steer and the RCS is off, to keep the nitrogen.
+  // Call it after pointStep: it changes the control commands for the fins.
+  // The script does not know the control direction of the fins for sure. If the
+  // pointing error grows, it changes the sign one time. If the error grows
+  // again, the RCS steers for the remaining flight.
+  if finFail { return. }
+  local qK is ship:q * constant:atmtokpa.
+  local errNow is vang(ship:facing:vector, steerVec).
+  if not finOn {
+    if qK > FIN_Q_ON {
+      set finOn to true.
+      rcs off.
+      set finChkT to time:seconds.
+      set finChkErr to errNow.
+      evt("Grid fins steer. RCS off.").
+    }
+    return.
+  }
+  if qK < FIN_Q_OFF {
+    set finOn to false.
+    rcs on.
+    return.
+  }
+  set ship:control:pitch to finSign * FIN_GAIN * ship:control:pitch.
+  set ship:control:yaw to finSign * FIN_GAIN * ship:control:yaw.
+  set ship:control:roll to finSign * FIN_GAIN * ship:control:roll.
+  if time:seconds - finChkT > 4 {
+    if errNow > 8 and errNow > finChkErr + 3 {
+      if finFlips = 0 {
+        set finFlips to 1.
+        set finSign to -finSign.
+        pointInit().
+        evt("Grid fins: control sign changed.").
+      } else {
+        set finFail to true.
+        set finOn to false.
+        rcs on.
+        pointInit().
+        evt("Grid fins do not hold. RCS on.").
+      }
+    }
+    set finChkT to time:seconds.
+    set finChkErr to errNow.
+  }
+}
 function steerTick {
   // Call it in each loop. burn = true while the engines burn.
   // Order: Smart A.S.S., or else the kOS steering in a burn and the own RCS controller in a coast.
@@ -457,7 +519,17 @@ function steerTick {
     mjPoint().
     return.
   }
-  if not burn { pointStep(overTop(steerVec), ship:facing:topvector). }
+  if not burn {
+    pointStep(overTop(steerVec), ship:facing:topvector).
+    finSteer().
+  }
+}
+function gasNow {
+  // nitrogen for the RCS, in the units of the game
+  for res in ship:resources {
+    if res:name = "Nitrogen" { return res:amount. }
+  }
+  return 0.
 }
 function bbOk {
   // the archive needs a radio link
@@ -467,7 +539,7 @@ function bbStart {
   if not BLACK_BOX or not homeconnection:isconnected { return. }
   if not exists("0:/logs") { createdir("0:/logs"). }
   set bbFile to "0:/logs/f9_booster_" + round(time:seconds) + ".csv".
-  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,stop_h,event" to bbFile.
+  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,stop_h,fin,rcs_gas,event" to bbFile.
 }
 function bbRow {
   parameter errM, txt.
@@ -478,12 +550,14 @@ function bbRow {
   if hdg < 0 { set hdg to hdg + 360. }
   local mj is 0.
   if mjOn { set mj to 1. }
+  local finTxt is 0.
+  if finOn { set finTxt to finSign. }
   log "" + round(time:seconds - tSep, 2) + "," + dispPhaseTxt + "," + round(ship:altitude) + "," + round(alt:radar)
     + "," + round(ship:verticalspeed, 1) + "," + round(horiz(vs):mag, 1) + "," + round(vs:mag, 1)
     + "," + round(90 - vang(ship:up:vector, ship:facing:vector), 1) + "," + round(hdg, 1)
     + "," + round(vang(ship:facing:vector, steerVec), 1) + "," + round(ship:mass, 2) + "," + round(propT(), 2)
     + "," + round(engThrust()) + "," + round(thr, 2) + "," + round(ship:q * constant:atmtokpa, 2)
-    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + round(hStop) + "," + txt to bbFile.
+    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + round(hStop) + "," + finTxt + "," + round(gasNow()) + "," + txt to bbFile.
 }
 function evt {
   // event: to the display and to the black box
@@ -752,8 +826,10 @@ if go {
       wait 0.
     }
     shutAll().
+    set entryDone to true.
     evt("Entry burn complete at " + round(ship:altitude / 1000) + " km, " + round(ship:velocity:surface:mag) + " m/s.").
   } else {
+    set entryDone to true.
     evt("No entry burn.").
   }
 

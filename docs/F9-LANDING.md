@@ -70,7 +70,8 @@ flown.
 
 ## Landing point
 
-The default landing point is 400 m north of the pad. A landing on the pad
+The default landing point is 100 m west of the pad. The booster records the
+pad position at the launch. A landing on the pad
 would hit the launch clamps.
 
 You can set a different point in two ways:
@@ -88,6 +89,13 @@ You can set a different point in two ways:
 
 A large turn with no thrust goes with the top through the sky. Above 60° of
 error, the aim moves to the up direction.
+
+In the atmosphere, above 3 kPa of dynamic pressure, the grid fins steer and
+the RCS is off. If the pointing error grows, the script changes the control
+sign of the fins one time. If the error grows again, the RCS steers.
+
+The RCS pushes the propellant down before an ignition only if the propellant
+is not stable.
 
 In the coast, while the booster climbs, the top points against the horizontal
 velocity. That direction is almost fixed, thus the RCS uses little nitrogen.
@@ -114,7 +122,7 @@ script with the error `Unsupported MechJeb API`. kOS cannot catch that error.
 The prediction of the landing point has three parts:
 
 1. The path with no atmosphere to the altitude of the entry burn.
-2. The entry burn against the velocity, down to `ENTRY_END_SPEED`.
+2. The entry burn against the velocity, down to `ENTRY_END_SPEED`. The deceleration is from the thrust of three engines and the mass.
 3. A fall with no thrust. The speed stays and gravity turns the path down.
 
 It includes the rotation of the planet.
@@ -137,14 +145,14 @@ The values are at the top of `f9_land.ks` and `f9_orbit.ks`.
 |---|---|---|
 | `RESERVE_PCT` | 20 | Stage 1 propellant that stays for the landing, % |
 | `PARK_KM` | 200 | Parking orbit of stage 2, km |
-| `LAND_NORTH`, `LAND_EAST` | 400, 0 | Landing point from the pad, m |
+| `LAND_NORTH`, `LAND_EAST` | 0, -100 | Landing point from the pad, m |
 | `FOCUS_DELAY` | 20 | Time from the separation to the vessel change, s |
 | `FLIP_RATE` | 8 | Turn rate of the flip and of the coast, deg/s |
 | `USE_SMARTASS` | false | Steering with MechJeb Smart A.S.S. |
 | `BLACK_BOX` | true | Flight record in a CSV file |
 | `BB_MIN_PROP` | 16 | Boostback cut-off at this usable propellant mass, t |
 | `RESIDUAL_T` | 6 | Propellant that the engines cannot use, t |
-| `ENTRY_DECEL` | 55 | Mean deceleration of the entry burn, for the prediction, m/s² |
+| `FIN_Q_ON` | 3 | The grid fins steer above this dynamic pressure, kPa |
 | `LAND_MAX_ALT` | 12000 | No landing burn above this height, m |
 | `ENTRY_ALT` | 55000 | Start of the entry burn, m |
 | `ENTRY_END_SPEED` | 600 | End of the entry burn, m/s |
@@ -187,8 +195,8 @@ The record needs a radio link to the archive.
 
 | Symptom | Change |
 |---|---|
-| The booster lands short of the point | Decrease `ENTRY_DECEL` or increase `AERO_TAU_SPEED`. |
-| The booster flies past the point | Increase `ENTRY_DECEL` or decrease `AERO_TAU_SPEED`. |
+| The booster lands short of the point | Increase `AERO_TAU_SPEED`. |
+| The booster flies past the point | Decrease `AERO_TAU_SPEED`. |
 | The booster has no propellant for the landing | Increase `RESERVE_PCT`. |
 | The booster hits the ground with speed | Increase `LAND_LEAD` or `LAND_STOP_H`. |
 | The booster stops above the ground | Decrease `LAND_LEAD` or `LAND_STOP_H`. |
@@ -216,6 +224,32 @@ Corrections after that flight:
 - The propellant values subtract the part that the engines cannot use.
 - The ascent is steeper when stage 1 keeps a reserve.
 - Smart A.S.S. or the RCS controller replaces the kOS steering in a coast.
+
+These corrections are not flown.
+
+## Second flight
+
+The second flight was with the RCS controller and the black box.
+
+| Step | Result |
+|---|---|
+| Flip | 21 s to the ignition, no overshoot |
+| Boostback burn | 55 s. The steeper ascent left 40 t of propellant. |
+| Entry burn | It started at 53 km and 1,288 m/s. |
+| End | The booster fell into the sea, about 30 km short of the landing point. |
+
+The cause was the landing prediction. It applied the rotation of the planet
+to the burn and to the fall, which are already in the frame of the surface.
+That moved the predicted point about 35 km to the west.
+
+Corrections after that flight:
+
+- The prediction applies the rotation only to the path with no atmosphere.
+- The prediction of the entry burn uses the real mass and gravity.
+- A large turn goes with the top through the sky.
+- The coast holds a level attitude while the booster climbs.
+- The grid fins steer in the atmosphere.
+- The landing point is 100 m west of the pad.
 
 These corrections are not flown.
 
