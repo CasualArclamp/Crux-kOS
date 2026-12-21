@@ -244,6 +244,12 @@ function pickEngines {
   }
   burnEngs:add(ctrEng).
   for e in sideEngs { burnEngs:add(e). }
+  // the vacuum thrust comes from the engine, thus a different engine type needs no edit
+  local fVac is ctrEng:possiblethrustat(0).
+  if fVac > 100 {
+    set ENGINE_VAC_KN to fVac.
+    evt("Engine: " + round(fVac, 1) + " kN in vacuum, minimum " + round(ctrEng:minthrottle * 100) + " %.").
+  }
 }
 function shutAll {
   set thr to 0.
