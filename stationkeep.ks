@@ -243,8 +243,9 @@ function doBurn {
   local aTarget is sma0 + 2 * sma0 * dv / vc.
   local sg is 1.
   if dv < 0 { set sg to -1. }
-  local dirTxt is "EAST".
-  if dv < 0 { set dirTxt to "WEST". }
+  // a forward burn makes the orbit larger: the satellite then drifts to the west
+  local dirTxt is "FORWARD".
+  if dv < 0 { set dirTxt to "BACKWARD". }
   set modeTxt to "BURN".
   logMsg("Burn " + fmtNum(abs(dv), 3) + " m/s " + dirTxt + " (" + burnTxt + ").").
   rcs on.
@@ -385,13 +386,13 @@ function drawAll {
   local nb is "NEXT BURN  none".
   if paused { set nb to "PAUSED. Push P to continue.". }
   else if planKind > 0 {
-    local dirTxt is "EAST".
-    if burnDv < 0 { set dirTxt to "WEST". }
+    local dirTxt is "FORWARD".
+    if burnDv < 0 { set dirTxt to "BACKWARD". }
     if abs(burnDv) >= DV_MIN { set nb to "NEXT BURN  " + fmtNum(abs(burnDv), 3) + " m/s " + dirTxt + " in " + fmtTime(tBurn - time:seconds). }
     else { set nb to "NEXT CHECK at the " + burnTxt + " in " + fmtTime(tBurn - time:seconds). }
   }
   print nb:padright(50) at (0, rw + 4).
-  print ("USED " + fmtNum(totalDv, 2) + " m/s   KEYS: W warp  S slot  P pause  Q quit"):padright(50) at (0, rw + 5).
+  print ("USED " + fmtNum(totalDv, 2) + " m/s  W warp S slot P pause Q quit"):padright(49) at (0, rw + 5).
   from { local k is 0. } until k >= 5 step { set k to k + 1. } do {
     local s is "".
     if k < logLines:length { set s to logLines[k]. }

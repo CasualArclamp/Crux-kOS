@@ -45,8 +45,8 @@ LNG   150.031 E          DRIFT -0.012 deg/day
 MEAN  150.028 E          TO SLOT -0.028 deg
 INC   0.021 deg          ECC   0.00031
 PERIOD ERR -1.4 s        HYDRAZINE 118.0 L
-NEXT BURN  0.040 m/s EAST in 05:12:40
-USED 0.46 m/s   KEYS: W warp  S slot  P pause  Q quit
+NEXT BURN  0.040 m/s FORWARD in 05:12:40
+USED 0.46 m/s  W warp S slot P pause Q quit
 ```
 
 | Item | Meaning |
@@ -60,6 +60,7 @@ USED 0.46 m/s   KEYS: W warp  S slot  P pause  Q quit
 | `MEAN` | Longitude without the daily movement that the eccentricity gives |
 | `DRIFT` | Drift rate to the east |
 | `MODE` | `DRIFT` on the way to the slot, `HOLD` in the box, `BURN`, or `PAUSED` |
+| `NEXT BURN` | `FORWARD` makes the orbit larger, and the satellite then drifts west. `BACKWARD` makes it smaller, and the satellite drifts east. |
 
 The plot shows a larger area while the satellite is not in the box.
 
@@ -127,4 +128,4 @@ line each 10 minutes and one line for each burn. Refer to
 
 ## Test status
 
-The control method is tested in a simulation only. The script is not flown.
+The display and the burn plan are correct in a first flight. The burns are not flown.
