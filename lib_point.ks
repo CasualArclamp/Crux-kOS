@@ -21,6 +21,9 @@ global PT_BAND is 0.4.    // deg/s: rate error that gives full control
 global PT_DEAD is 0.03.   // smallest control command; a larger value keeps the RCS quiet
 global PT_MINCMD is 0.    // a command that is not zero is this large or larger (for thrusters that are on or off)
 global PT_RATE_DEAD is 0. // deg/s: no command for a rate error smaller than this
+global PT_ACC is 0.       // deg/s2: more than 0 sets the pulse mode, for strong thrusters that are on or off.
+                          // The value is the turn acceleration at full command; the controller corrects it in use.
+global PT_SETTLE is 0.3.  // s: pulse mode: no new pulse on an axis for this long after a pulse
 global PT_WARP_ANGLE is 0.5.   // deg: pointing error that permits the warp
 global PT_WARP_LEAD is 10.     // s: the warp stops this long before the end time
 global PT_WARP_RATE is 0.1.    // deg/s: the stage must turn slower than this, on all axes
@@ -48,6 +51,9 @@ function pointInit {
   set ptStartT to time:seconds.
   set ptStartErr to -1.
   set ptFallback to false.
+  set ptPulseEnd to list(0, 0, 0).
+  set ptQuiet to list(0, 0, 0).
+  set ptPulseDur to list(0, 0, 0).
 }
 function pointStop {
   set ship:control:pitch to 0.
@@ -55,9 +61,43 @@ function pointStop {
   set ship:control:roll to 0.
 }
 global ptBand is PT_BAND.
+global ptPulseEnd is list(0, 0, 0).
+global ptQuiet is list(0, 0, 0).
+global ptSign is list(0, 0, 0).
+global ptPulseW is list(0, 0, 0).
+global ptPulseDur is list(0, 0, 0).
+global ptAcc is list(0, 0, 0).
+function ptPulse {
+  // Pulse mode. A command acts one or two physics steps late. A controller that
+  // corrects in each step then fires in both directions without end. This one
+  // calculates the length of one full-thrust pulse, fires it, and waits.
+  parameter k, want, wNow, errAbs.
+  local now is time:seconds.
+  if now < ptPulseEnd[k] { return ptSign[k]. }
+  if now < ptQuiet[k] { return 0. }
+  if ptAcc[k] <= 0 { set ptAcc[k] to PT_ACC. }
+  // learn the acceleration from the last long pulse
+  if ptPulseDur[k] >= 0.2 {
+    local meas is abs(wNow - ptPulseW[k]) / ptPulseDur[k].
+    set ptAcc[k] to max(0.3, min(40, 0.6 * ptAcc[k] + 0.4 * meas)).
+  }
+  set ptPulseDur[k] to 0.
+  if errAbs < 0.3 and abs(wNow) < 0.03 { return 0. }
+  local ee is want - wNow.
+  if abs(ee) < PT_RATE_DEAD { return 0. }
+  local dur is min(1, abs(ee) / ptAcc[k]).
+  set ptSign[k] to 1.
+  if ee < 0 { set ptSign[k] to -1. }
+  set ptPulseEnd[k] to now + dur - 0.01.
+  set ptQuiet[k] to now + dur + PT_SETTLE.
+  set ptPulseW[k] to wNow.
+  set ptPulseDur[k] to dur.
+  return ptSign[k].
+}
 function ptCmd {
   // control command from the wanted turn rate and the turn rate now (deg/s)
-  parameter want, wNow, errAbs.
+  parameter want, wNow, errAbs, k is 0.
+  if PT_ACC > 0 { return ptPulse(k, want, wNow, errAbs). }
   // the rate dead band must be smaller than PT_WARP_RATE, or the stage never becomes still
   if errAbs < 0.3 and abs(wNow) < 0.012 { return 0. }
   if abs(want - wNow) < PT_RATE_DEAD { return 0. }
@@ -124,12 +164,12 @@ function pointStep {
     set sn to 1.
   }
   local wd is min(PT_RATE, total / PT_TAU).
-  set ship:control:pitch to ptCmd(wd * ey / sn, ptRate[0], total * abs(ey) / sn).
-  set ship:control:yaw to ptCmd(wd * ex / sn, ptRate[1], total * abs(ex) / sn).
+  set ship:control:pitch to ptCmd(wd * ey / sn, ptRate[0], total * abs(ey) / sn, 0).
+  set ship:control:yaw to ptCmd(wd * ex / sn, ptRate[1], total * abs(ex) / sn, 1).
   // roll: far from the target only stop the roll rate
   local errR is arctan2(vdot(topRef, st), vdot(topRef, tp)).
-  if total > 20 { set ship:control:roll to ptCmd(0, ptRate[2], 0). }
-  else { set ship:control:roll to ptCmd(max(-PT_RATE, min(PT_RATE, errR / PT_TAU)), ptRate[2], abs(errR)). }
+  if total > 20 { set ship:control:roll to ptCmd(0, ptRate[2], 0, 2). }
+  else { set ship:control:roll to ptCmd(max(-PT_RATE, min(PT_RATE, errR / PT_TAU)), ptRate[2], abs(errR), 2). }
 
   // safety: the error must not grow
   if ptStartErr < 0 { set ptStartErr to total. }

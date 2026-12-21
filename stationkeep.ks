@@ -196,9 +196,9 @@ if running {
   // a light satellite turns quickly: use a slow turn and a low gain
   set PT_RATE to 2.
   set PT_BAND to 1.5.
-  // short, firm pulses: a small steady command gave thrust forward and no turn
-  set PT_MINCMD to 0.4.
-  set PT_RATE_DEAD to 0.08.
+  // pulse mode: the thrusters are almost on or off and give about 3 deg/s2
+  set PT_ACC to 3.
+  set PT_RATE_DEAD to 0.12.
   // stop a spin
   if ship:angularvel:mag * constant:radtodeg > 0.3 {
     print "The satellite turns. Stop the turn.".
