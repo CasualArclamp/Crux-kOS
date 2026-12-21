@@ -528,3 +528,20 @@ simulation has the two parts, thus the ignition is much lower.
 
 A simple estimate gives an ignition near 4.5 km and about 3 t less
 propellant. This change is not flown.
+
+## Flight 11: first three-engine landing burn
+
+The booster hit the roof of the VAB at about 44 m/s, 542 m west of the
+landing point. The black box gave two causes.
+
+| Cause | Data |
+|---|---|
+| Late thrust | The engines gave thrust 2.9 s after the command. The plan used 2 s. At 530 m/s that is 480 m. |
+| Wrong impact prediction | The estimate of the fall was made for a landing burn from 16 km. At the ignition it was wrong by about 500 m. |
+
+Corrections, not flown:
+
+- `LAND_LEAD` is 3 s. The burn simulation also knows that the engines give no thrust in this time.
+- The ignition is one check early. The centre engine part then uses less thrust. A late ignition has no correction.
+- A new fall simulation with drag gives the impact point in the descent through the air. The drag curve is from flights 10 and 11.
+

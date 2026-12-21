@@ -68,7 +68,8 @@ local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_ENGINES is 3.          // engines at the start of the landing burn: 3, or 1 for a burn on the centre engine only
 local LAND_SWITCH_SPEED is 150.   // m/s: below this speed the side engines stop and the centre engine lands the stage
 local LAND_3_FRAC is 1.           // thrust fraction of the three-engine part
-local LAND_LEAD is 2.0.           // s: ignition lead for the engine start
+local LAND_LEAD is 3.0.           // s: time from the ignition command to thrust (measured: 2.9 s)
+local LAND_IGN_EST is 4000.       // m: estimated ignition height, for the prediction of the fall
 local LAND_MAX_ALT is 25000.      // m above the landing point: no landing burn above this
 local LAND_STOP_H is 30.          // m: ignition when the predicted stop height is below this
 local LAND_AERO_Q is 25.           // kPa: above this the air is stronger than the tilted thrust in the landing burn
@@ -110,6 +111,9 @@ local entryDone is false.
 local errC is V(0, 0, 0).
 local errCT is 0.
 local simReach is 0.
+local fallImp is 0.             // predicted impact point of the fall (geoposition)
+local fallOk is false.
+local fallT is 0.
 local landN is 1.               // engines in the first part of the simulated landing burn
 local rcPrevT is 0.
 local rcF is V(0, 0, 0).
@@ -458,6 +462,7 @@ function landStopHeight {
     local altS is hS + altOff.
     local aAll is kD * body:atm:altitudepressure(altS) * sS * sS * cdRel(sS / sonic(altS)).
     if tS >= lead {
+      if landN > 1 and sS <= LAND_SWITCH_SPEED { set dtS to 0.5. }
       if landN > 1 and sS > LAND_SWITCH_SPEED {
         set aAll to aAll + fT3 / mS.
         set mS to max(ship:drymass, mS - flow3 * dtS).
@@ -502,12 +507,66 @@ function dragUpdate {
   set dragV to vN.
   set dragT to tN.
 }
+function fallMach {
+  // Drag coefficient against its value at Mach 3, from the black box of
+  // flights 10 and 11 (grid fins out).
+  parameter mach.
+  local ms is list(1.2, 1.5, 1.86, 2.1, 2.3, 2.5, 2.7, 3.0).
+  local cs is list(0.62, 0.66, 0.71, 0.75, 0.80, 0.87, 0.95, 1.0).
+  if mach <= ms[0] { return cs[0]. }
+  from { local k is 1. } until k > 7 step { set k to k + 1. } do {
+    if mach <= ms[k] { return cs[k - 1] + (cs[k] - cs[k - 1]) * (mach - ms[k - 1]) / (ms[k] - ms[k - 1]). }
+  }
+  return 1.
+}
+function fallUpdate {
+  // Predicted impact point of a fall with drag and no lift, down to the
+  // estimated ignition height. Below that height the path is a straight line:
+  // the thrust is along the path. The old estimate (constant speed) was made
+  // for a landing burn from 16 km. On flight 11 it was wrong by 500 m.
+  if time:seconds - fallT < 0.7 { return. }
+  set fallT to time:seconds.
+  local vsN is ship:velocity:surface.
+  local vHzV is horiz(vsN).
+  local vHz is vHzV:mag.
+  local vDn is -ship:verticalspeed.
+  if vDn < 50 or vHz < 0.5 { return. }
+  local hS is ship:altitude - tgtAlt.
+  local sN is max(1, vsN:mag).
+  local pN is body:atm:altitudepressure(ship:altitude).
+  local kRef is 0.000245.
+  local kD is kRef.
+  if ship:q * constant:atmtokpa > 5 and dragA > 0.5 {
+    set kD to clampN(dragA / (pN * sN * sN * fallMach(sN / sonic(ship:altitude))), 0.6 * kRef, 1.6 * kRef).
+  }
+  local reachF is 0.
+  local nF is 0.
+  until hS <= LAND_IGN_EST or nF > 150 or vDn <= 1 {
+    local dtF is 0.5.
+    if hS > 12000 { set dtF to 1. }
+    local sS is max(1, sqrt(vDn * vDn + vHz * vHz)).
+    local altS is hS + tgtAlt.
+    local aD is kD * body:atm:altitudepressure(altS) * sS * sS * fallMach(sS / sonic(altS)).
+    local vHzNew is max(0, vHz - aD * vHz / sS * dtF).
+    local vDnNew is vDn + (9.81 - aD * vDn / sS) * dtF.
+    set reachF to reachF + (vHz + vHzNew) / 2 * dtF.
+    set hS to hS - (vDn + vDnNew) / 2 * dtF.
+    set vHz to vHzNew.
+    set vDn to vDnNew.
+    set nF to nF + 1.
+  }
+  set reachF to reachF + 0.9 * max(0, hS) * vHz / max(1, vDn).
+  set fallImp to body:geopositionof(ship:position + unit(vHzV) * reachF).
+  set fallOk to true.
+}
 function aeroErr {
   // Horizontal vector from the predicted landing point to the landing point.
   // Prediction with no thrust: the speed stays, gravity turns the path down.
   local vs is ship:velocity:surface.
   local vh is horiz(vs).
   local reach is unpoweredReach(vs:mag, -ship:verticalspeed, vh:mag, ship:altitude - tgtAlt).
+  // in the descent through the air, the fall simulation gives the impact point
+  if fallOk and time:seconds - fallT < 3 { return horiz(tgtVec()) - horiz(fallImp:position). }
   // near the ignition of the landing burn, the simulation gives a better value
   if hStop < 3000 and simReach > 0 { set reach to simReach. }
   return horiz(tgtVec()) - unit(vh) * reach.
@@ -1014,6 +1073,7 @@ if go {
   local aeroOffT is time:seconds.
   until false {
     // no thrust: the air pushes the stage away from the side where the top points
+    fallUpdate().
     local ev3 is aeroErr().
     local aoa3 is AERO_AOA * min(1, AERO_Q_REF / max(1, ship:q * constant:atmtokpa)).
     local k3 is clampN(ev3:mag / AERO_GAIN_DIST, 0, 1) * tan(aoa3).
@@ -1028,9 +1088,16 @@ if go {
     // Far from that moment, one check each 0.5 s is sufficient.
     if ship:altitude - tgtAlt < LAND_MAX_ALT and -ship:verticalspeed > 5 {
       if hStop < 1500 or time:seconds - tChk > 0.5 {
+        // The stop height decreases by some hundred metres between two checks.
+        // Thus the ignition is one check early: the centre engine part then
+        // uses less thrust. A late ignition has no correction.
+        local hPrev is hStop.
+        local tPrev is tChk.
         set tChk to time:seconds.
         set hStop to landStopHeight(LAND_PLAN, LAND_LEAD).
-        if hStop < LAND_STOP_H { break. }
+        local hDrop is 0.
+        if tChk - tPrev < 1.5 and hPrev < 50000 { set hDrop to clampN(hPrev - hStop, 0, 800). }
+        if hStop - hDrop < LAND_STOP_H { break. }
       }
     }
     if ship:status = "LANDED" or ship:status = "SPLASHED" { break. }
@@ -1041,6 +1108,7 @@ if go {
 
   // ---------------- landing burn ----------------
   dispPhase("LANDING BURN").
+  set fallOk to false.
   evt("Landing burn " + round(bnd:bottomaltradar) + " m " + round(ship:velocity:surface:mag) + " m/s err " + round(aeroErr():mag) + " m.").
   if not mjTry() {
     pointStop().
@@ -1075,7 +1143,10 @@ if go {
     // formula is not sufficient.
     // Low and slow: constant deceleration to zero speed at the ground.
     if hNow > 80 and vd > 25 {
-      set hStop to landStopHeight(fPlan, 0).
+      // the engines give no thrust for LAND_LEAD seconds after the command
+      local leadL is 0.
+      if engThrust() < 100 { set leadL to max(0, LAND_LEAD - (time:seconds - tL)). }
+      set hStop to landStopHeight(fPlan, leadL).
       local aSim is vd * vd / (2 * max(1, hNow - hStop)).
       local aWant is vd * vd / (2 * max(1, hNow - 2)).
       set fPlan to clampN(fPlan + 0.7 * (aWant - aSim) * ship:mass / max(1, thrustAvail()), fMin, 1).
