@@ -64,6 +64,13 @@ USED 0.46 m/s  W warp S slot P pause Q quit
 
 The plot shows a larger area while the satellite is not in the box.
 
+In a burn, the `NEXT BURN` line shows the progress:
+
+```
+POINTING  error 12.3 deg  thrust in 00:00:45
+BURN [############--------]  62% 5.57/8.98 m/s
+```
+
 ## Keys
 
 | Key | Function |

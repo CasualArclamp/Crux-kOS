@@ -132,6 +132,11 @@ local tHist is 0.
 local logLines is list().
 local tStart is time:seconds.
 local totalDv is 0.
+local burnStage is 0.             // 0 = no burn, 1 = the satellite points, 2 = thrust
+local burnPlan is 0.              // m/s of the burn in work
+local burnDone is 0.              // m/s done
+local burnAim is 0.               // deg: pointing error
+local burnGo is 0.                // time of the thrust start
 
 function logMsg {
   parameter txt.
@@ -255,10 +260,15 @@ function doBurn {
   local tGo is tBurn - abs(dv) / accEst / 2.
   local tPoint is time:seconds.
   local aimed is false.
+  set burnStage to 1.
+  set burnPlan to abs(dv).
+  set burnDone to 0.
+  set burnGo to tGo.
   until aimed {
     local aim is ship:velocity:orbit * sg.
     pointStep(aim, topRef).
     local angNow is vang(aim, ship:facing:vector).
+    set burnAim to angNow.
     local spin is ship:angularvel:mag * constant:radtodeg.
     if angNow < AIM_OK and spin < 0.3 and time:seconds >= tGo { set aimed to true. }
     if time:seconds - tPoint > 300 and time:seconds >= tGo { set aimed to true. }
@@ -271,10 +281,13 @@ function doBurn {
   local aCheck is ship:orbit:semimajoraxis.
   local ok is true.
   local burning is true.
+  set burnStage to 2.
   until not burning {
     local aim is ship:velocity:orbit * sg.
     pointStep(aim, topRef).
     local aNow is ship:orbit:semimajoraxis.
+    set burnDone to abs(aNow - sma0) * vc / (2 * sma0).
+    set burnAim to vang(aim, ship:facing:vector).
     if vang(aim, ship:facing:vector) < 5 { set ship:control:fore to 1. }
     else {
       // no thrust while the satellite turns: do not count this time in the thrust check
@@ -300,6 +313,7 @@ function doBurn {
   pointStop().
   set ship:control:neutralize to true.
   rcs off.
+  set burnStage to 0.
   local dvDone is abs(ship:orbit:semimajoraxis - sma0) * vc / (2 * sma0).
   local tUsed is time:seconds - t0.
   set totalDv to totalDv + dvDone.
@@ -384,7 +398,19 @@ function drawAll {
   print ("INC   " + fmtNum(o:inclination, 3) + " deg"):padright(25) + ("ECC   " + fmtNum(o:eccentricity, 5)):padright(25) at (0, rw + 2).
   print ("PERIOD ERR " + fmtSigned(o:period - tRot, 1) + " s"):padright(25) + ("HYDRAZINE " + round(hydrazine(), 1) + " L"):padright(25) at (0, rw + 3).
   local nb is "NEXT BURN  none".
-  if paused { set nb to "PAUSED. Push P to continue.". }
+  if burnStage = 1 {
+    set nb to "POINTING  error " + fmtNum(burnAim, 1) + " deg  thrust in " + fmtTime(burnGo - time:seconds).
+  } else if burnStage = 2 {
+    // progress bar of the burn
+    local frac is 0.
+    if burnPlan > 0 { set frac to max(0, min(1, burnDone / burnPlan)). }
+    local bar is "".
+    local fill is round(frac * 20).
+    until bar:length >= fill { set bar to bar + "#". }
+    until bar:length >= 20 { set bar to bar + "-". }
+    set nb to "BURN [" + bar + "] " + ("" + round(frac * 100)):padleft(3) + "% " + fmtNum(burnDone, 2) + "/" + fmtNum(burnPlan, 2) + " m/s".
+  }
+  else if paused { set nb to "PAUSED. Push P to continue.". }
   else if planKind > 0 {
     local dirTxt is "FORWARD".
     if burnDv < 0 { set dirTxt to "BACKWARD". }
