@@ -43,7 +43,7 @@ Each stage must have its own kOS processor. The PEKKA stages have one.
 | Coast | Stage 1 | The grid fins come out. The booster turns one time to 40° above the horizon and waits. When the retrograde direction arrives at that attitude, the top follows it. |
 | Entry burn | Stage 1 | At 55 km, three engines burn until the speed is 600 m/s. |
 | Descent | Stage 1 | The booster steers with its angle of attack. |
-| Landing burn | Stage 1 | Three engines burn to 150 m/s. Then the centre engine lands the stage. The legs come out at 400 m. |
+| Landing burn | Stage 1 | 1 then 3 then 1: the centre engine starts at minimum thrust, then three engines burn to 150 m/s, then the centre engine lands the stage. The legs come out at 400 m. |
 | Touchdown | Stage 1 | The engine stops at the ground. |
 
 Stage 2 continues to a 200 km orbit with the same guidance as the other
@@ -588,4 +588,20 @@ Corrections, not flown:
 
 Each engine has 4 ignitions and a flight uses all 4: launch, boostback,
 entry burn and landing burn.
+
+## Landing burn 1 then 3 then 1
+
+An ignition is less reliable at high dynamic pressure. Thus the centre
+engine now starts first, when the dynamic pressure goes above 60 kPa (near
+16 km). It burns at minimum thrust. The side engines start when a burn of
+three engines stops the stage at the ground. Below 150 m/s they stop.
+
+| Setting | Default | Function |
+|---|---|---|
+| `LAND_CENTRE_FIRST` | true | false gives 3 then 1 |
+| `LAND_1_Q` | 60 | Dynamic pressure for the centre engine ignition, kPa |
+| `LAND_3_PLAN` | 0.7 | Thrust fraction in the plan of the three-engine part |
+
+The side engines still start at high dynamic pressure. The plan has margin
+for one side engine that does not start. This sequence is not flown.
 
