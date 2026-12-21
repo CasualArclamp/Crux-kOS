@@ -140,3 +140,18 @@ line each 10 minutes and one line for each burn. Refer to
 ## Test status
 
 The display and the burn plan are correct in a first flight. The burns are not flown.
+
+## RCS test
+
+`rcstest.ks` fires each RCS command for 1 s and records the change of turn
+rate and of velocity. It also lists each thruster with its nozzle directions.
+The result goes to `logs/rcstest_<time>.txt`. Use it when a satellite does not
+turn as you expect.
+
+The 1.3 t bus with one ring of four blocks gave these results:
+
+- Each block has two side nozzles and one nozzle to the rear. No nozzle points forward.
+- A pitch or yaw command gives 3 deg/s2. It also gives thrust forward, a third of a full forward command.
+- A turn command of 0.4 gives the same thrust as a command of 1.
+- A forward command is proportional. A backward command gives no thrust.
+

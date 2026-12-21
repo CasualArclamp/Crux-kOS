@@ -330,13 +330,16 @@ function doBurn {
     local spin is ship:angularvel:mag * constant:radtodeg.
     if angNow < AIM_OK and spin < 0.3 and time:seconds >= tGo { set aimed to true. }
     if time:seconds - tPoint > 300 and time:seconds >= tGo { set aimed to true. }
-    // the control loop must be fast: draw the display two times each second only
-    if time:seconds - tDraw > 0.5 {
-      set tDraw to time:seconds.
-      drawAll().
-    }
-    boxStep().
+    // let the command act for one physics step
     wait 0.
+    // the display and the black box are slow: a turn command must not stay on while they run.
+    // The thrusters give 3 deg/s2, thus a command that stays on for 0.2 s gives a kick of 0.6 deg/s.
+    if time:seconds - tDraw > 0.5 {
+      pointStop().
+      boxStep().
+      drawAll().
+      set tDraw to time:seconds.
+    }
   }
   local t0 is time:seconds.
   local tCheck is t0.
@@ -383,12 +386,13 @@ function doBurn {
       set aCheck to aNow.
     }
     if time:seconds - t0 > 3600 { set burning to false. }
-    if time:seconds - tDraw > 0.5 {
-      set tDraw to time:seconds.
-      drawAll().
-    }
-    boxStep().
     wait 0.
+    if time:seconds - tDraw > 0.5 {
+      pointStop().
+      boxStep().
+      drawAll().
+      set tDraw to time:seconds.
+    }
   }
   set ship:control:fore to 0.
   if useEng {
