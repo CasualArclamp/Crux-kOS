@@ -290,6 +290,10 @@ function doBurn {
   // start so that the middle of the burn is at the planned time
   local tGo is tBurn - abs(dv) / accUse / 2.
   local tPoint is time:seconds.
+  local tDraw is 0.
+  // the black box records each second in a burn
+  local boxSlow is BOX_PERIOD.
+  set BOX_PERIOD to 1.
   local aimed is false.
   set burnStage to 1.
   set burnPlan to abs(dv).
@@ -303,7 +307,11 @@ function doBurn {
     local spin is ship:angularvel:mag * constant:radtodeg.
     if angNow < AIM_OK and spin < 0.3 and time:seconds >= tGo { set aimed to true. }
     if time:seconds - tPoint > 300 and time:seconds >= tGo { set aimed to true. }
-    drawAll().
+    // the control loop must be fast: draw the display two times each second only
+    if time:seconds - tDraw > 0.5 {
+      set tDraw to time:seconds.
+      drawAll().
+    }
     boxStep().
     wait 0.
   }
@@ -350,7 +358,11 @@ function doBurn {
       set aCheck to aNow.
     }
     if time:seconds - t0 > 3600 { set burning to false. }
-    drawAll().
+    if time:seconds - tDraw > 0.5 {
+      set tDraw to time:seconds.
+      drawAll().
+    }
+    boxStep().
     wait 0.
   }
   set ship:control:fore to 0.
@@ -363,6 +375,7 @@ function doBurn {
   pointStop().
   set ship:control:neutralize to true.
   rcs off.
+  set BOX_PERIOD to boxSlow.
   set burnStage to 0.
   local dvDone is abs(ship:orbit:semimajoraxis - sma0) * vc / (2 * sma0).
   local tUsed is time:seconds - t0.

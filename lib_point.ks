@@ -52,12 +52,13 @@ function pointStop {
   set ship:control:yaw to 0.
   set ship:control:roll to 0.
 }
+global ptBand is PT_BAND.
 function ptCmd {
   // control command from the wanted turn rate and the turn rate now (deg/s)
   parameter want, wNow, errAbs.
   // the rate dead band must be smaller than PT_WARP_RATE, or the stage never becomes still
   if errAbs < 0.3 and abs(wNow) < 0.012 { return 0. }
-  local cmd is (want - wNow) / PT_BAND.
+  local cmd is (want - wNow) / ptBand.
   if abs(cmd) < PT_DEAD { return 0. }
   return max(-1, min(1, cmd)).
 }
@@ -81,6 +82,9 @@ function pointStep {
   local fv is fc:vector.
   local tp is fc:topvector.
   local st is fc:starvector.
+  // a slow loop gets less gain, or a light satellite oscillates
+  set ptBand to PT_BAND.
+  if ptPrevT > 0 and dt < 1 { set ptBand to PT_BAND * max(1, dt / 0.06). }
   if ptPrevT > 0 and dt < 1 {
     local dF is (fv - ptF) / dt.
     local dU is (tp - ptU) / dt.
