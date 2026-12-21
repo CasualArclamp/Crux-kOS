@@ -567,3 +567,25 @@ Corrections, not flown:
 - The fin gain decreases as 1/sqrt(q) above 40 kPa, not as 1/q.
 - The angle of attack decreases above 10 kPa, not above 20 kPa.
 
+## Flight 13: one engine did not start
+
+The booster touched down at 21 m/s, 918 m from the point, and fell over.
+
+| Cause | Data |
+|---|---|
+| Engine failure | Only 2 of 3 engines started at 120 kPa. The stop simulation was 300 m to 480 m below the ground for the full burn. |
+| Steering | The stage again stayed 6 to 7 deg from the command, from 20 kPa. The fin gain change of flight 12 had no effect. |
+
+TestFlight makes an ignition less reliable at high dynamic pressure. The
+Merlin 1D++ data gives 96.5 % at 75 kPa for one engine. The low ignition
+is at the highest dynamic pressure of the descent, about 120 kPa.
+
+Corrections, not flown:
+
+- The ignition plan uses 70 % thrust for the three-engine part (`LAND_3_PLAN`). The burn starts higher, and the stage can stop on two engines.
+- When the engines burn, the simulation uses their real thrust.
+- An integral term moves the aim point in the descent until the stage is on the command (`AERO_INT`).
+
+Each engine has 4 ignitions and a flight uses all 4: launch, boostback,
+entry burn and landing burn.
+

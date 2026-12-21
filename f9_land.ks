@@ -67,6 +67,9 @@ local AERO_GAIN_DIST is 500.     // m: error that gives the largest angle of att
 local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_ENGINES is 3.          // engines at the start of the landing burn: 3, or 1 for a burn on the centre engine only
 local LAND_SWITCH_SPEED is 150.   // m/s: below this speed the side engines stop and the centre engine lands the stage
+local LAND_3_PLAN is 0.7.         // thrust fraction that the ignition plan uses for the three-engine part.
+                                  // It is below 1, thus the stage can also stop if one engine does not start.
+local AERO_INT is 0.3.            // 1/s: integral gain of the pointing in the descent through the air
 local LAND_3_FRAC is 1.           // thrust fraction of the three-engine part
 local LAND_LEAD is 3.0.           // s: time from the ignition command to thrust (measured: 2.9 s)
 local LAND_IGN_EST is 4000.       // m: estimated ignition height, for the prediction of the fall
@@ -114,6 +117,7 @@ local simReach is 0.
 local fallImp is 0.             // predicted impact point of the fall (geoposition)
 local fallOk is false.
 local fallT is 0.
+local land3Sim is LAND_3_PLAN.   // thrust fraction of the three-engine part in the simulation
 local landN is 1.               // engines in the first part of the simulated landing burn
 local rcPrevT is 0.
 local rcF is V(0, 0, 0).
@@ -450,7 +454,7 @@ function landStopHeight {
   if i0 > 1 and i1 > 1 { set fT to frac * ENGINE_VAC_KN * i1 / i0. }
   local flow is fT / (max(100, i1) * 9.80665).
   local fT3 is 0.
-  if frac > 0.001 { set fT3 to fT / frac * LAND_3_FRAC * landN. }
+  if frac > 0.001 { set fT3 to fT / frac * land3Sim * landN. }
   local flow3 is fT3 / (max(100, i1) * 9.80665).
   local mS is ship:mass.
   local tS is 0.
@@ -1074,6 +1078,8 @@ if go {
   if LAND_ENGINES >= 3 and sideEngs:length = 2 { set landN to 3. }
   local aeroOff is V(0, 0, 0).
   local aeroOffT is time:seconds.
+  local aeroInt is V(0, 0, 0).
+  local aeroIntT is time:seconds.
   until false {
     // no thrust: the air pushes the stage away from the side where the top points
     fallUpdate().
@@ -1083,7 +1089,16 @@ if go {
     local tNow3 is time:seconds.
     set aeroOff to aeroOff + (-unit(ev3) * k3 - aeroOff) * min(1, (tNow3 - aeroOffT) / AERO_SMOOTH).
     set aeroOffT to tNow3.
-    set steerVec to (retro() + aeroOff):normalized.
+    // Flights 12 and 13: above 20 kPa the stage stayed 6 to 7 deg from the
+    // command, with a constant fin command. An integral term moves the aim
+    // point until the stage is on the command.
+    local aimVec is (retro() + aeroOff):normalized.
+    if finOn {
+      set aeroInt to aeroInt + (aimVec - ship:facing:vector) * AERO_INT * min(0.5, tNow3 - aeroIntT).
+      if aeroInt:mag > 0.2 { set aeroInt to aeroInt:normalized * 0.2. }
+    }
+    set aeroIntT to tNow3.
+    set steerVec to (aimVec + aeroInt):normalized.
     steerTick(false).
     // Hover slam: the engine cannot hold a hover, thus an early ignition stops
     // the stage above the ground. The ignition is at the last possible moment:
@@ -1171,6 +1186,8 @@ if go {
           set landN to nOn.
           evt("WARNING: only " + nOn + " of 3 engines burn.").
         }
+        // the engines burn: the simulation now uses their real thrust
+        if nOn >= 1 { set land3Sim to LAND_3_FRAC. }
       }
       local lowNow is hNow <= 80 or vd <= 25.
       if landN = 1 or lowNow or (spd < LAND_SWITCH_SPEED and (fPlan < 0.97 or hStop > -20 or spd < 60)) {
