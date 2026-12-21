@@ -1,6 +1,6 @@
 # Craft files
 
-The folder `craft/` has six craft files for the VAB.
+The folder `craft/` has seven craft files for the VAB.
 
 | File | Boosters | Payload | Boot file |
 |---|---|---|---|
@@ -10,6 +10,7 @@ The folder `craft/` has six craft files for the VAB.
 | `Crux 0 AUS 2A.craft` | 0 | AUS 2A satellite | `boot/crux0_geo.ks` |
 | `Crux 2 AUS 2A.craft` | 2 | AUS 2A satellite | `boot/crux2_geo.ks` |
 | `Crux 4 AUS 2A.craft` | 4 | AUS 2A satellite | `boot/crux4_geo.ks` |
+| `Falcon 1.craft` | 0 | Lorikeet satellite, 165 kg | `boot/launch.ks` |
 
 ## Installation
 
@@ -56,6 +57,44 @@ The Earth is 17.4° wide from GEO. Thus each beam is wider than that.
 These values are estimates from the rocket equation. They are not flight
 results.
 
+## Falcon 1
+
+`Falcon 1.craft` is a small two-stage launcher for low Earth orbit. It is a
+copy of the SpaceX Falcon 1, made from the parts of the test install. It is
+not a Crux launcher, but it flies with the same script, `launch.ks`.
+
+| Item | Value |
+|---|---|
+| Height | About 20 m |
+| Diameter | 1.7 m for stage 1, 1.5 m for stage 2 and the fairing |
+| Mass at lift-off | 27.1 t, with the launch clamp |
+| Stage 1 | Merlin 1C, 21.1 t of RP-1 and oxygen |
+| Stage 2 | AJ10-190, 3.4 t of MMH and MON3 |
+| Payload | Lorikeet satellite, about 165 kg |
+
+Stage 2 has:
+
+- A pressure-fed engine with 33.4 kN of thrust and 500 ignitions.
+- A high-pressure tank that also holds the helium for the engine.
+- Four 28 N RCS blocks below the tank.
+- Two COPV bottles with hydrazine, helium and electric charge.
+- An avionics unit with a kOS processor.
+
+The fairing and the interstage are Procedural Fairings parts. The interstage
+sides stay on stage 1.
+
+Differences from the real rocket:
+
+- The AJ10-190 replaces the Kestrel engine, because the test install has no
+  Kestrel part. Thus the propellant of stage 2 is MMH and MON3.
+- The Merlin 1C has the Falcon 9 thrust of 423 kN at sea level. The real
+  Falcon 1 engine had 347 kN.
+- Stage 1 has no roll control.
+
+The Lorikeet satellite has a Ranger core, a service module with hydrazine,
+four thrusters, an antenna and two solar wings of 173 W each. Extend the
+wings after the fairing separation. They cannot retract.
+
 ## Necessary mods
 
 The craft files use parts from these mods:
@@ -67,6 +106,12 @@ The craft files use parts from these mods:
 - ReStock Plus
 - RealAntennas
 - kOS
+
+`Falcon 1.craft` also uses parts from these mods:
+
+- Procedural Fairings (CKAN identifier `ProceduralFairings`)
+- EDBMods, for the four satellite thrusters (`EDB-SE-0004B`). This mod was
+  not installed with CKAN in the test install.
 
 Refer to [Install the necessary mods with CKAN](CKAN.md) for the steps.
 
@@ -81,3 +126,4 @@ absent part.
 | `Crux 2 AUS 2A` | Flown to the parking orbit |
 | `Crux 4 AUS 2A` | Not flown |
 | `Crux 0`, `Crux 2`, `Crux 4` | Not flown |
+| `Falcon 1` | Flown to a 199 km by 210 km orbit with `launch.ks` |
