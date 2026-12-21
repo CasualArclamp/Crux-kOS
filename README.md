@@ -1,5 +1,7 @@
 # Crux-kOS
 
+[![release](https://img.shields.io/github/v/release/CasualArclamp/Crux-kOS?logo=github&label=release)](https://github.com/CasualArclamp/Crux-kOS/releases/latest) [![downloads](https://img.shields.io/github/downloads/CasualArclamp/Crux-kOS/total?logo=github&label=downloads)](https://github.com/CasualArclamp/Crux-kOS/releases)
+
 kOS scripts that fly a rocket from the pad to orbit in Kerbal Space Program
 with Realism Overhaul (RO) and Real Solar System (RSS).
 

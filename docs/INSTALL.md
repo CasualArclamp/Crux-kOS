@@ -2,6 +2,9 @@
 
 ## Installation
 
+The release zip file has the same content as the repository. Download it
+from the [releases page](https://github.com/CasualArclamp/Crux-kOS/releases/latest).
+
 1. Copy all `.ks` files from the repository root to `Ships/Script` in the KSP folder.
 2. Copy the files in `boot/` to `Ships/Script/boot`.
 3. Start KSP.
