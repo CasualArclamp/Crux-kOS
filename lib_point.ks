@@ -23,6 +23,8 @@ global PT_MINCMD is 0.    // a command that is not zero is this large or larger 
 global PT_RATE_DEAD is 0. // deg/s: no command for a rate error smaller than this
 global PT_ACC is 0.       // deg/s2: more than 0 sets the pulse mode, for strong thrusters that are on or off.
                           // The value is the turn acceleration at full command; the controller corrects it in use.
+global PT_AVG is 0.        // s: more than 0: measure the turn rate across this time. Use it when the
+                          // control part wobbles on the vessel: the wobble then has no effect.
 global PT_SETTLE is 0.3.  // s: pulse mode: no new pulse on an axis for this long after a pulse
 global PT_WARP_ANGLE is 0.5.   // deg: pointing error that permits the warp
 global PT_WARP_LEAD is 10.     // s: the warp stops this long before the end time
@@ -54,6 +56,11 @@ function pointInit {
   set ptPulseEnd to list(0, 0, 0).
   set ptQuiet to list(0, 0, 0).
   set ptPulseDur to list(0, 0, 0).
+  ptHist:clear().
+}
+function pointRate {
+  // deg/s: the measured turn rate, all axes
+  return sqrt(ptRate[0] ^ 2 + ptRate[1] ^ 2 + ptRate[2] ^ 2).
 }
 function pointStop {
   set ship:control:pitch to 0.
@@ -61,6 +68,7 @@ function pointStop {
   set ship:control:roll to 0.
 }
 global ptBand is PT_BAND.
+global ptHist is list().       // attitude samples for the average: list(time, nose vector, top vector)
 global ptTrace is list().      // record of each control step, for a fault search
 global ptTraceOn is false.
 global ptSasSeen is 0.         // number of steps that found the SAS on
@@ -163,6 +171,18 @@ function pointStep {
     set ptRate[2] to 0.5 * ptRate[2] + 0.5 * vdot(dU, st) * kk.
   } else {
     set ptRate to list(0, 0, 0).
+  }
+  if PT_AVG > 0 {
+    ptHist:add(list(now, fv, tp)).
+    until ptHist:length < 3 or now - ptHist[1][0] < PT_AVG { ptHist:remove(0). }
+    local span is now - ptHist[0][0].
+    if span >= PT_AVG * 0.8 and span < PT_AVG * 3 {
+      local kk2 is constant:radtodeg / span.
+      local dF2 is fv - ptHist[0][1].
+      set ptRate[0] to vdot(dF2, tp) * kk2.
+      set ptRate[1] to vdot(dF2, st) * kk2.
+      set ptRate[2] to vdot(tp - ptHist[0][2], st) * kk2.
+    }
   }
   set ptPrevT to now.
   set ptF to fv.

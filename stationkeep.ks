@@ -198,7 +198,10 @@ if running {
   set PT_BAND to 1.5.
   // pulse mode: the thrusters are almost on or off and give about 3 deg/s2
   set PT_ACC to 3.
-  set PT_RATE_DEAD to 0.12.
+  set PT_RATE_DEAD to 0.2.
+  // the turn rate reading of this satellite wobbles at about 2 Hz: measure across 0.6 s
+  set PT_AVG to 0.6.
+  set PT_SETTLE to 0.9.
   // stop a spin
   if ship:angularvel:mag * constant:radtodeg > 0.3 {
     print "The satellite turns. Stop the turn.".
@@ -330,7 +333,7 @@ function doBurn {
     pointStep(aim, topRef).
     local angNow is vang(aim, ship:facing:vector).
     set burnAim to angNow.
-    local spin is ship:angularvel:mag * constant:radtodeg.
+    local spin is pointRate().
     if angNow < AIM_OK and spin < 0.3 and time:seconds >= tGo { set aimed to true. }
     if time:seconds - tPoint > 300 and time:seconds >= tGo { set aimed to true. }
     // let the command act for one physics step
