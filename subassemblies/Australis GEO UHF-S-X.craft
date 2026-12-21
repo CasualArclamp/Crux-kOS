@@ -2257,9 +2257,9 @@ PART
 	pos = -0.895895,52.243515,-0.895895
 	attPos = 0,0,0
 	attPos0 = -0.895895,1.01075,-0.895895
-	rot = 0,0.382683456,0,-0.923879623
+	rot = 0.92388,0,0.382683,0
 	attRot = 0,0,0,1
-	attRot0 = 0,0.382683456,0,-0.923879623
+	attRot0 = 0.92388,0,0.382683,0
 	mir = 1,1,1
 	symMethod = Radial
 	autostrutMode = Off
@@ -2549,9 +2549,9 @@ PART
 	pos = -0.895895,52.243515,0.895895
 	attPos = 0,0,0
 	attPos0 = -0.895895,1.01075,0.895895
-	rot = 0,-0.382683456,0,-0.923879564
+	rot = 0.92388,0,-0.382683,0
 	attRot = 0,0,0,1
-	attRot0 = 0,-0.382683456,0,-0.923879564
+	attRot0 = 0.92388,0,-0.382683,0
 	mir = 1,1,1
 	symMethod = Radial
 	autostrutMode = Off
@@ -2841,9 +2841,9 @@ PART
 	pos = 0.895896,52.243515,0.895895
 	attPos = 0,0,0
 	attPos0 = 0.895896,1.01075,0.895895
-	rot = 0,-0.923879623,0,-0.382683426
+	rot = 0.382683,0,-0.92388,0
 	attRot = 0,0,0,1
-	attRot0 = 0,-0.923879623,0,-0.382683426
+	attRot0 = 0.382683,0,-0.92388,0
 	mir = 1,1,1
 	symMethod = Radial
 	autostrutMode = Off
@@ -3133,9 +3133,9 @@ PART
 	pos = 0.895895,52.243515,-0.895896
 	attPos = 0,0,0
 	attPos0 = 0.895895,1.01075,-0.895896
-	rot = 0,-0.923879564,0,0.382683456
+	rot = -0.382684,0,-0.923879,0
 	attRot = 0,0,0,1
-	attRot0 = 0,-0.923879564,0,0.382683456
+	attRot0 = -0.382684,0,-0.923879,0
 	mir = 1,1,1
 	symMethod = Radial
 	autostrutMode = Off
@@ -3421,7 +3421,7 @@ PART
 {
 	part = EDB-SE-01K_3100087109
 	partName = Part
-	persistentId = 1796022649
+	persistentId = 1796022406
 	pos = 1.13,50.242765,0
 	attPos = 0,0,0
 	attPos0 = 1.13,-0.99,0
@@ -3464,7 +3464,7 @@ PART
 {
 	part = EDB-SE-01K_3100095028
 	partName = Part
-	persistentId = 1796027070
+	persistentId = 1796026827
 	pos = -1.13,50.242765,0
 	attPos = 0,0,0
 	attPos0 = -1.13,-0.99,0
@@ -3507,7 +3507,7 @@ PART
 {
 	part = nfs-panel-deploying-advanced-1x4-dragon-1_3100102947
 	partName = Part
-	persistentId = 1796031776
+	persistentId = 1796031884
 	pos = 0,51.232765,1.031
 	attPos = 0,0,0
 	attPos0 = 0,0,1.031
@@ -3544,7 +3544,7 @@ PART
 {
 	part = nfs-panel-deploying-advanced-1x4-dragon-1_3100110866
 	partName = Part
-	persistentId = 1796036197
+	persistentId = 1796036305
 	pos = 0,51.232765,-1.031
 	attPos = 0,0,0
 	attPos0 = 0,0,-1.031
@@ -3581,7 +3581,7 @@ PART
 {
 	part = RelayAntenna50_3100118785
 	partName = Part
-	persistentId = 1796039875
+	persistentId = 1796040356
 	pos = 1.031,51.432765,0
 	attPos = 0,0,0
 	attPos0 = 1.031,0.2,0
@@ -3662,7 +3662,7 @@ PART
 {
 	part = RelayAntenna50_3100126704
 	partName = Part
-	persistentId = 1796044296
+	persistentId = 1796044777
 	pos = -1.031,51.432765,0
 	attPos = 0,0,0
 	attPos0 = -1.031,0.2,0

@@ -3363,9 +3363,9 @@ PART
 	pos = -0.895895,52.243515,-0.895895
 	attPos = 0,0,0
 	attPos0 = -0.895895,1.01075,-0.895895
-	rot = 0,0.382683456,0,-0.923879623
+	rot = 0.92388,0,0.382683,0
 	attRot = 0,0,0,1
-	attRot0 = 0,0.382683456,0,-0.923879623
+	attRot0 = 0.92388,0,0.382683,0
 	mir = 1,1,1
 	symMethod = Radial
 	autostrutMode = Off
@@ -3655,9 +3655,9 @@ PART
 	pos = -0.895895,52.243515,0.895895
 	attPos = 0,0,0
 	attPos0 = -0.895895,1.01075,0.895895
-	rot = 0,-0.382683456,0,-0.923879564
+	rot = 0.92388,0,-0.382683,0
 	attRot = 0,0,0,1
-	attRot0 = 0,-0.382683456,0,-0.923879564
+	attRot0 = 0.92388,0,-0.382683,0
 	mir = 1,1,1
 	symMethod = Radial
 	autostrutMode = Off
@@ -3947,9 +3947,9 @@ PART
 	pos = 0.895896,52.243515,0.895895
 	attPos = 0,0,0
 	attPos0 = 0.895896,1.01075,0.895895
-	rot = 0,-0.923879623,0,-0.382683426
+	rot = 0.382683,0,-0.92388,0
 	attRot = 0,0,0,1
-	attRot0 = 0,-0.923879623,0,-0.382683426
+	attRot0 = 0.382683,0,-0.92388,0
 	mir = 1,1,1
 	symMethod = Radial
 	autostrutMode = Off
@@ -4239,9 +4239,9 @@ PART
 	pos = 0.895895,52.243515,-0.895896
 	attPos = 0,0,0
 	attPos0 = 0.895895,1.01075,-0.895896
-	rot = 0,-0.923879564,0,0.382683456
+	rot = -0.382684,0,-0.923879,0
 	attRot = 0,0,0,1
-	attRot0 = 0,-0.923879564,0,0.382683456
+	attRot0 = -0.382684,0,-0.923879,0
 	mir = 1,1,1
 	symMethod = Radial
 	autostrutMode = Off
@@ -4527,7 +4527,7 @@ PART
 {
 	part = EDB-SE-01K_3140126704
 	partName = Part
-	persistentId = 1796022649
+	persistentId = 1796022406
 	pos = 1.13,50.242765,0
 	attPos = 0,0,0
 	attPos0 = 1.13,-0.99,0
@@ -4570,7 +4570,7 @@ PART
 {
 	part = EDB-SE-01K_3140134623
 	partName = Part
-	persistentId = 1796027070
+	persistentId = 1796026827
 	pos = -1.13,50.242765,0
 	attPos = 0,0,0
 	attPos0 = -1.13,-0.99,0
@@ -4613,7 +4613,7 @@ PART
 {
 	part = solarPanels3_3140142542
 	partName = Part
-	persistentId = 1796031119
+	persistentId = 1796031286
 	pos = 0,51.682765,1.031
 	attPos = 0,0,0
 	attPos0 = 0,0.45,1.031
@@ -4650,7 +4650,7 @@ PART
 {
 	part = solarPanels3_3140150461
 	partName = Part
-	persistentId = 1796035540
+	persistentId = 1796035707
 	pos = 0,51.682765,-1.031
 	attPos = 0,0,0
 	attPos0 = 0,0.45,-1.031
@@ -4687,7 +4687,7 @@ PART
 {
 	part = solarPanels3_3140158380
 	partName = Part
-	persistentId = 1796039961
+	persistentId = 1796040128
 	pos = 0,50.782765,1.031
 	attPos = 0,0,0
 	attPos0 = 0,-0.45,1.031
@@ -4724,7 +4724,7 @@ PART
 {
 	part = solarPanels3_3140166299
 	partName = Part
-	persistentId = 1796044382
+	persistentId = 1796044549
 	pos = 0,50.782765,-1.031
 	attPos = 0,0,0
 	attPos0 = 0,-0.45,-1.031
@@ -4761,7 +4761,7 @@ PART
 {
 	part = RelayAntenna50_3140174218
 	partName = Part
-	persistentId = 1796048717
+	persistentId = 1796049198
 	pos = 1.031,51.232765,0
 	attPos = 0,0,0
 	attPos0 = 1.031,0,0

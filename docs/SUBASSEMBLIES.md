@@ -11,6 +11,10 @@ Each one is a payload for a launcher that you make or load.
 
 ## Large bus, 1.3 t
 
+The blocks of the top ring point their axial nozzle forward and those of
+the bottom ring point it to the rear. Thus a turn gives no thrust along the
+axis, and the satellite can thrust backward.
+
 The large bus has eight RCS blocks in two rings, two 1 kN hydrazine engines
 (SE-01K of EDBMods) and 125 L of hydrazine. The engines are on the +X and -X
 faces and have no icon in the staging list: `stationkeep.ks` starts them. Use a 1.5 m
