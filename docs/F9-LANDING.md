@@ -43,7 +43,7 @@ Each stage must have its own kOS processor. The PEKKA stages have one.
 | Coast | Stage 1 | The grid fins come out. The booster turns one time to 40° above the horizon and waits. When the retrograde direction arrives at that attitude, the top follows it. |
 | Entry burn | Stage 1 | At 55 km, three engines burn until the speed is 600 m/s. |
 | Descent | Stage 1 | The booster steers with its angle of attack. |
-| Landing burn | Stage 1 | The centre engine burns. The legs come out at 400 m. |
+| Landing burn | Stage 1 | Three engines burn to 150 m/s. Then the centre engine lands the stage. The legs come out at 400 m. |
 | Touchdown | Stage 1 | The engine stops at the ground. |
 
 Stage 2 continues to a 200 km orbit with the same guidance as the other
@@ -169,6 +169,8 @@ The values are at the top of `f9_land.ks` and `f9_orbit.ks`.
 | `ENTRY_END_SPEED` | 600 | End of the entry burn, m/s |
 | `AERO_AOA` | 10 | Largest angle of attack in the descent, deg |
 | `LAND_PLAN` | 0.8 | Planned thrust fraction of the landing burn |
+| `LAND_ENGINES` | 3 | Engines at the start of the landing burn. 1 gives a burn on the centre engine only |
+| `LAND_SWITCH_SPEED` | 150 | Below this speed the side engines stop, m/s |
 | `LAND_LEAD` | 2.0 | Ignition lead for the engine start, s |
 | `LEG_ALT` | 400 | Height for the landing legs, m |
 
@@ -510,3 +512,19 @@ Corrections, not flown:
 - The engines have a limited number of ignitions. The centre engine uses four.
 - TestFlight can cause an ignition failure. If the centre engine does not start in the landing burn, the script starts the two side engines.
 - RealFuels keeps about 1% of the propellant as a residual. The engines stop before the tanks are empty.
+
+## Three-engine landing burn
+
+The tenth flight landed 49 m from the point at 1.4 m/s. Its landing burn
+used one engine for 48 s from 16 km, and 11.5 t of propellant.
+
+The landing burn now starts on three engines at full thrust. Below 150 m/s
+the two side engines stop, and the centre engine lands the stage. The
+simulation has the two parts, thus the ignition is much lower.
+
+- If a side engine does not start, the simulation uses the engines that burn.
+- If the centre engine alone cannot stop the stage, the side engines burn longer.
+- `LAND_ENGINES` 1 gives the old burn on the centre engine.
+
+A simple estimate gives an ignition near 4.5 km and about 3 t less
+propellant. This change is not flown.

@@ -65,6 +65,9 @@ local AERO_SMOOTH is 1.5.         // s: time constant of the steering offset in 
 local LAND_GAIN_DIST is 150.      // m: error that gives the largest angle in the landing burn above LAND_AERO_Q
 local AERO_GAIN_DIST is 500.     // m: error that gives the largest angle of attack
 local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
+local LAND_ENGINES is 3.          // engines at the start of the landing burn: 3, or 1 for a burn on the centre engine only
+local LAND_SWITCH_SPEED is 150.   // m/s: below this speed the side engines stop and the centre engine lands the stage
+local LAND_3_FRAC is 1.           // thrust fraction of the three-engine part
 local LAND_LEAD is 2.0.           // s: ignition lead for the engine start
 local LAND_MAX_ALT is 25000.      // m above the landing point: no landing burn above this
 local LAND_STOP_H is 30.          // m: ignition when the predicted stop height is below this
@@ -107,6 +110,7 @@ local entryDone is false.
 local errC is V(0, 0, 0).
 local errCT is 0.
 local simReach is 0.
+local landN is 1.               // engines in the first part of the simulated landing burn
 local rcPrevT is 0.
 local rcF is V(0, 0, 0).
 local rcU is V(0, 0, 0).
@@ -421,6 +425,8 @@ function landStopHeight {
   // Height above the ground where the speed becomes zero, if one engine burns
   // at the thrust fraction "frac" after "lead" seconds. A negative value means
   // that the stage cannot stop above the ground.
+  // If landN is more than 1, landN engines burn at LAND_3_FRAC first, until the
+  // speed is below LAND_SWITCH_SPEED. Then one engine burns at "frac".
   // The simulation has gravity and the drag. The drag follows air pressure x
   // speed x speed x cdRel, with the factor from the measured drag.
   parameter frac, lead.
@@ -439,17 +445,26 @@ function landStopHeight {
   local fT is frac * ENGINE_VAC_KN * 0.93.
   if i0 > 1 and i1 > 1 { set fT to frac * ENGINE_VAC_KN * i1 / i0. }
   local flow is fT / (max(100, i1) * 9.80665).
+  local fT3 is 0.
+  if frac > 0.001 { set fT3 to fT / frac * LAND_3_FRAC * landN. }
+  local flow3 is fT3 / (max(100, i1) * 9.80665).
   local mS is ship:mass.
   local tS is 0.
   local dtS is 0.5.
+  if landN > 1 { set dtS to 0.25. }
   local reachS is 0.
   until tS > 120 {
     local sS is max(0.1, sqrt(vDn * vDn + vHz * vHz)).
     local altS is hS + altOff.
     local aAll is kD * body:atm:altitudepressure(altS) * sS * sS * cdRel(sS / sonic(altS)).
     if tS >= lead {
-      set aAll to aAll + fT / mS.
-      set mS to max(ship:drymass, mS - flow * dtS).
+      if landN > 1 and sS > LAND_SWITCH_SPEED {
+        set aAll to aAll + fT3 / mS.
+        set mS to max(ship:drymass, mS - flow3 * dtS).
+      } else {
+        set aAll to aAll + fT / mS.
+        set mS to max(ship:drymass, mS - flow * dtS).
+      }
     }
     local vHzNew is max(0, vHz - aAll * vHz / sS * dtS).
     set reachS to reachS + (vHz + vHzNew) / 2 * dtS.
@@ -994,6 +1009,7 @@ if go {
   if not mjOn { pointInit(). }
   set bnd to ship:bounds.
   local tChk is 0.
+  if LAND_ENGINES >= 3 and sideEngs:length = 2 { set landN to 3. }
   local aeroOff is V(0, 0, 0).
   local aeroOffT is time:seconds.
   until false {
@@ -1030,8 +1046,14 @@ if go {
     pointStop().
     lock steering to lookdirup(steerVec, ship:facing:topvector).
   }
-  set thr to lever(LAND_PLAN).
-  ctrEng:activate().
+  if landN > 1 {
+    set thr to lever(LAND_3_FRAC).
+    for e in burnEngs { e:activate(). }
+    evt("Three engines to " + LAND_SWITCH_SPEED + " m/s, then the centre engine.").
+  } else {
+    set thr to lever(LAND_PLAN).
+    ctrEng:activate().
+  }
   rcs off.
   local tL is time:seconds.
   local legsOut is false.
@@ -1057,11 +1079,34 @@ if go {
       local aSim is vd * vd / (2 * max(1, hNow - hStop)).
       local aWant is vd * vd / (2 * max(1, hNow - 2)).
       set fPlan to clampN(fPlan + 0.7 * (aWant - aSim) * ship:mass / max(1, thrustAvail()), fMin, 1).
-      set thr to lever(fPlan).
+      if landN > 1 { set thr to lever(LAND_3_FRAC). } else { set thr to lever(fPlan). }
     } else {
       local aNeed is vd * abs(vd) / (2 * max(0.5, hNow - 2.5)).
       if hNow < 4 { set aNeed to vd - TOUCHDOWN_SPEED. }
       set thr to lever(ship:mass * (aNeed + 9.81) / (thrustAvail() * cosT)).
+    }
+
+    // Three-engine part. A side engine that did not start: the simulation uses
+    // the number of engines that burn. End of the part: below the switch speed.
+    // If the centre engine alone cannot stop the stage, the side engines burn longer.
+    if landN > 1 {
+      if time:seconds - tL > 3 {
+        local nOn is 0.
+        for e in burnEngs { if e:thrust > 1 { set nOn to nOn + 1. } }
+        if nOn >= 1 and nOn < landN {
+          set landN to nOn.
+          evt("WARNING: only " + nOn + " of 3 engines burn.").
+        }
+      }
+      local lowNow is hNow <= 80 or vd <= 25.
+      if landN = 1 or lowNow or (spd < LAND_SWITCH_SPEED and (fPlan < 0.97 or hStop > -20 or spd < 60)) {
+        set landN to 1.
+        if ctrEng:thrust > 1 {
+          for e in sideEngs { if e:ignition { e:shutdown(). } }
+        }
+        set thr to lever(fPlan).
+        evt("Side engines off at " + round(spd) + " m/s; " + round(hNow) + " m. Centre engine at " + round(fPlan * 100) + " %.").
+      }
     }
 
     // the centre engine did not start: use the two side engines
