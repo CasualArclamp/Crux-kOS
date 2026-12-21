@@ -68,6 +68,54 @@ function ask {
   set row to row + 1.
   return val.
 }
+function wrapLng {
+  // longitude in the range -180 to 180 deg
+  parameter x.
+  until x <= 180 { set x to x - 360. }
+  until x > -180 { set x to x + 360. }
+  return x.
+}
+function parseLng {
+  // "150E", "34.5W", "150" or "-34.5" to degrees east. 999 = no target.
+  parameter txt.
+  local u is ("" + txt):trim:toupper.
+  local sg is 1.
+  if u:endswith("W") { set sg to -1. set u to u:substring(0, u:length - 1):trim. }
+  else if u:endswith("E") { set u to u:substring(0, u:length - 1):trim. }
+  if u:length = 0 { return 999. }
+  local v is u:tonumber(999).
+  if abs(v) > 360 { return 999. }
+  return wrapLng(sg * v).
+}
+function fmtLng {
+  parameter x.
+  if x < 0 { return round(-x, 1) + " W". }
+  return round(x, 1) + " E".
+}
+function askLng {
+  parameter prompt, key.
+  if preset:haskey(key) {
+    local pv is parseLng(preset[key]).
+    if pv < 900 { say(prompt + ": " + fmtLng(pv)). }
+    return pv.
+  }
+  say(prompt).
+  local s is "".
+  until false {
+    print "> " + s + "_   " at (0, row).
+    local c is terminal:input:getchar().
+    if c = terminal:input:enter { break. }
+    else if c = terminal:input:backspace {
+      if s:length > 0 { set s to s:substring(0, s:length - 1). }
+    }
+    else { set s to s + c. }
+  }
+  local val is parseLng(s).
+  if val < 900 { print "> " + fmtLng(val) + "        " at (0, row). }
+  else { print "> no target        " at (0, row). }
+  set row to row + 1.
+  return val.
+}
 function clamp {
   parameter x, lo, hi.
   return max(lo, min(hi, x)).
@@ -133,9 +181,15 @@ local finalAp is 0.
 if orbType = 2 { set finalAp to 1000 * ask("Altitude of the circular orbit, km", defAp, "finalap"). }
 else if orbType <> 1 { set finalAp to 1000 * ask("Final apogee, km (0 = stay in the parking orbit)", defAp, "finalap"). }
 if orbType = 0 and finalAp > 0 { set circMode to round(ask("At the apogee: 0 no burn, 1 circular, 2 circular at 0 deg", 0, "circ")). }
+// Position on the equator for an orbit of the GEO type. 999 = no target.
+local GEO_MAX_WAIT is 16.         // parking orbits: the longest wait for the position
+local geoLng is 999.
+if finalAp > 0 and circMode = 2 and (preset:length = 0 or preset:haskey("geolng")) {
+  set geoLng to askLng("GEO longitude, for example 150E or 34.5W (Enter = none)", "geolng").
+}
 // Extra time in the parking orbit. It moves the final position along the equator.
 local waitOrbits is 0.
-if finalAp > 0 and (preset:length = 0 or preset:haskey("waitorbits")) {
+if finalAp > 0 and geoLng > 900 and (preset:length = 0 or preset:haskey("waitorbits")) {
   set waitOrbits to max(0, ask("Parking orbits to wait before the transfer burn (0.5 steps)", 0, "waitorbits")).
   set waitOrbits to round(waitOrbits * 2) / 2.
   if orbType = 3 { set waitOrbits to round(waitOrbits). }
@@ -761,6 +815,35 @@ if reached and finalAp > ship:apoapsis + 1000 and lastF > 0 {
   pointInit().
   rcs on.
   local tn is nextBurnPoint(time:seconds + 30).
+  if geoLng < 900 and tn > 0 {
+    // Each equator crossing gives one position on the equator. The crossings
+    // repeat each orbit, and the position moves west by the turn of the Earth.
+    local per is ship:orbit:period.
+    local bestErr is 999.
+    local bestLng is 0.
+    local bestT is tn.
+    for tc in list(tn, nextBurnPoint(tn + 120)) {
+      if tc > 0 {
+        local pb is positionat(ship, tc) - body:position.
+        local aT is (pb:mag + body:radius + finalAp) / 2.
+        local tHalf is constant:pi * sqrt(aT ^ 3 / mu).
+        local apPos is body:position - pb:normalized * (body:radius + finalAp).
+        local lng0 is body:geopositionof(apPos):lng - 360 * (tc + tHalf - time:seconds) / body:rotationperiod.
+        from { local k is 0. } until k > GEO_MAX_WAIT step { set k to k + 1. } do {
+          local lk is wrapLng(lng0 - 360 * k * per / body:rotationperiod).
+          local ek is abs(wrapLng(lk - geoLng)).
+          if tc + k * per - time:seconds > 700 and ek < bestErr {
+            set bestErr to ek.
+            set bestLng to lk.
+            set bestT to tc + k * per.
+          }
+        }
+      }
+    }
+    set tn to bestT.
+    dispLog("GEO " + fmtLng(bestLng) + ", wanted " + fmtLng(geoLng) + ".").
+    dispLog("Wait " + round((tn - time:seconds) / per, 1) + " orbits for this position.").
+  }
   if waitOrbits > 0 and tn > 0 {
     set tn to nextBurnPoint(tn + waitOrbits * ship:orbit:period - 200).
     local west is 360 * waitOrbits * ship:orbit:period / body:rotationperiod.

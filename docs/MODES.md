@@ -127,6 +127,26 @@ The script asks for each value. You select the burn at the apogee:
 
 ## Options for all modes
 
+### GEO longitude
+
+The question is: "GEO longitude, for example 150E or 34.5W". The script asks
+it for the GEO mode and for the custom mode with a circular burn at 0°.
+
+- Type the longitude with `E` or `W`. A number with no letter is east, and a
+  negative number is west.
+- Push Enter with no text for no target. The script then asks for the parking
+  orbits to wait.
+
+The stage must start the transfer burn at an equator crossing. Each crossing
+gives one position on the equator. The script calculates the position for
+each crossing of the next 16 orbits and waits for the nearest one.
+
+- The positions are 7° to 14.5° apart. Thus the largest error is about 7°.
+- The longest wait is about 24 hours. Hydrogen boils off in that time.
+- The flight log shows the position that the script selected.
+
+Let the satellite drift to the exact longitude with its own thrusters.
+
 ### Parking orbits to wait
 
 The question is: "Parking orbits to wait before the transfer burn". The script
@@ -191,6 +211,7 @@ runpath("0:/launch.ks", lexicon("stages", 2, "type", 4, "park", 185, "finalap", 
 | `finalap` | Final apogee, km |
 | `circ` | Burn at the apogee for the custom mode, 0 to 2 |
 | `waitorbits` | Parking orbits to wait |
+| `geolng` | GEO longitude, a number or text such as `150E` |
 | `akm` | Delta-v of the apogee motor, m/s |
 | `fair` | Fairing release altitude, km |
 | `gmax` | Acceleration limit, g |

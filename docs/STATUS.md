@@ -32,6 +32,7 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | MEO and HEO modes | The GEO mode uses the same burn code. |
 | Apogee motor option | New. |
 | Parking orbits to wait | New. |
+| GEO longitude question | New. The position calculation is not flown. |
 | Warp when the stage is still | The first limit was too strict. The new limit is not flown. |
 | Stage computer off after the release | New. |
 | Four boosters | Two boosters use the same logic. |

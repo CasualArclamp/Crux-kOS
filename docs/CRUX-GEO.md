@@ -34,8 +34,10 @@ runpath("0:/crux_geo.ks", 1).
 The parameter is the number of booster groups: 0 for Crux 0, 1 for Crux 2 and
 Crux 4.
 
-The program asks one question: the number of parking orbits to wait before
-the GTO burn. Type a number and push Enter. The countdown then starts.
+The program asks one question: the GEO longitude. Type it, for example `150E`
+or `34.5W`, and push Enter. The countdown then starts. Push Enter with no
+text to use the first opportunity. Refer to
+[GEO longitude](MODES.md#geo-longitude) for the method and its accuracy.
 
 ## Sequence
 

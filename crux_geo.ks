@@ -22,9 +22,10 @@ clearscreen.
 print "=== Crux-OS: GEO mission ===".
 print "Vessel: " + ship:name.
 if ship:status = "PRELAUNCH" or ship:status = "LANDED" {
-  // Each parking orbit moves the GEO position about 22 deg to the west.
-  print "Parking orbits to wait before the GTO burn [0]".
-  print "Type a number (0.5 steps), then push Enter to start the countdown.".
+  // The stage waits in the parking orbit for the equator crossing that gives
+  // the position nearest to this longitude. The steps are about 7 to 14 deg.
+  print "GEO longitude, for example 150E or 34.5W".
+  print "Type it (Enter only = first opportunity), then Enter starts the countdown.".
   local txt is "".
   until false {
     print "> " + txt + "_   " at (0, 4).
@@ -35,12 +36,12 @@ if ship:status = "PRELAUNCH" or ship:status = "LANDED" {
     }
     else { set txt to txt + ch. }
   }
-  local waitN is max(0, txt:tonumber(0)).
   local answers is lexicon("stages", 2, "boosters", boosterGroups, "park", 185,
     "inc", round(abs(ship:latitude), 1), "finalap", GEO_ALT, "fair", 95, "gmax", 4.5).
   // with boosters: the core runs at its minimum thrust until the boosters separate
   if boosterGroups > 0 { answers:add("corethr", 58). }
-  answers:add("waitorbits", waitN).
+  answers:add("waitorbits", 0).
+  if txt:trim:length > 0 { answers:add("geolng", txt). }
   runpath("0:/launch.ks", answers).
 }
 
