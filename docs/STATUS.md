@@ -35,6 +35,7 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | GEO longitude question | New. The position calculation is not flown. |
 | Black box in `launch.ks`, `crux_geo.ks` and `apogee.ks` | New. Not flown. |
 | `stationkeep.ks` | New. Tested in a simulation only. |
+| RCS controller for a turn of more than 90° | The first law tumbled at 16° each second on a 127° turn. The new law takes the shortest way. Tested in a simulation only. |
 | Warp when the stage is still | The first limit was too strict. The new limit is not flown. |
 | Stage computer off after the release | New. |
 | Four boosters | Two boosters use the same logic. |

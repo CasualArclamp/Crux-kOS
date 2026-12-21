@@ -29,7 +29,8 @@ global ptPreWarped is false.
 global ptGoodT is -1.
 global ptCoastT0 is 0.
 global ptPrevT is 0.
-global ptPrevE is list(0, 0, 0).
+global ptF is ship:facing:vector.
+global ptU is ship:facing:topvector.
 global ptRate is list(0, 0, 0).
 global ptStartT is 0.
 global ptStartErr is -1.
@@ -51,16 +52,24 @@ function pointStop {
   set ship:control:yaw to 0.
   set ship:control:roll to 0.
 }
-function ptAxis {
-  // control command from the angle error (deg) and its rate (deg/s)
-  parameter err, rate.
+function ptCmd {
+  // control command from the wanted turn rate and the turn rate now (deg/s)
+  parameter want, wNow, errAbs.
   // the rate dead band must be smaller than PT_WARP_RATE, or the stage never becomes still
-  if abs(err) < 0.3 and abs(rate) < 0.012 { return 0. }
-  local cmd is (max(-PT_RATE, min(PT_RATE, err / PT_TAU)) + rate) / PT_BAND.
+  if errAbs < 0.3 and abs(wNow) < 0.012 { return 0. }
+  local cmd is (want - wNow) / PT_BAND.
   if abs(cmd) < PT_DEAD { return 0. }
   return max(-1, min(1, cmd)).
 }
 function pointStep {
+  // Turn the nose to "vec" on the shortest way, at PT_RATE or less.
+  // The turn rates come from the movement of the body axes between two calls:
+  //   ptRate[0] the nose moves to the top side        (pitch up),   deg/s
+  //   ptRate[1] the nose moves to the right side      (yaw right),  deg/s
+  //   ptRate[2] the top side moves to the right side  (roll right), deg/s
+  // An earlier version made the pitch and yaw errors with two arctan2 angles.
+  // Those angles jump between +180 and -180 when the target is behind the
+  // stage: on a 127 deg turn the stage reached 16 deg/s and tumbled.
   parameter vec, topRef.
   set ptVec to vec.
   set ptTop to topRef.
@@ -69,27 +78,47 @@ function pointStep {
   local dt is now - ptPrevT.
   if ptPrevT > 0 and dt <= 0 { return. }
   local fc is ship:facing.
-  local tv is vec:normalized.
-  local total is vang(tv, fc:vector).
-  local ez is vdot(tv, fc:vector).
-  local errs is list(
-    arctan2(vdot(tv, fc:topvector), ez),
-    arctan2(vdot(tv, fc:starvector), ez),
-    arctan2(vdot(topRef, fc:starvector), vdot(topRef, fc:topvector))).
-  from { local k is 0. } until k > 2 step { set k to k + 1. } do {
-    if ptPrevT > 0 and dt < 1 and abs(errs[k] - ptPrevE[k]) < 90 {
-      set ptRate[k] to 0.7 * ptRate[k] + 0.3 * (errs[k] - ptPrevE[k]) / dt.
-    } else {
-      set ptRate[k] to 0.
-    }
+  local fv is fc:vector.
+  local tp is fc:topvector.
+  local st is fc:starvector.
+  if ptPrevT > 0 and dt < 1 {
+    local dF is (fv - ptF) / dt.
+    local dU is (tp - ptU) / dt.
+    local kk is constant:radtodeg.
+    set ptRate[0] to 0.5 * ptRate[0] + 0.5 * vdot(dF, tp) * kk.
+    set ptRate[1] to 0.5 * ptRate[1] + 0.5 * vdot(dF, st) * kk.
+    set ptRate[2] to 0.5 * ptRate[2] + 0.5 * vdot(dU, st) * kk.
+  } else {
+    set ptRate to list(0, 0, 0).
   }
   set ptPrevT to now.
-  set ptPrevE to errs.
-  set ship:control:pitch to ptAxis(errs[0], ptRate[0]).
-  set ship:control:yaw to ptAxis(errs[1], ptRate[1]).
-  // far from the target: only stop the roll rate
-  if total > 20 { set ship:control:roll to ptAxis(0, ptRate[2]). }
-  else { set ship:control:roll to ptAxis(errs[2], ptRate[2]). }
+  set ptF to fv.
+  set ptU to tp.
+
+  local tv is vec:normalized.
+  local total is vang(tv, fv).
+  // direction of the turn in the plane across the nose
+  local ex is vdot(tv, st).
+  local ey is vdot(tv, tp).
+  local sn is sqrt(ex * ex + ey * ey).
+  if total > 90 and sn < 0.05 {
+    // the target is directly behind: all directions are equal, turn the nose to the top side
+    set ex to 0.
+    set ey to 1.
+    set sn to 1.
+  } else if sn < 0.000001 {
+    // exactly on the target
+    set ex to 0.
+    set ey to 0.
+    set sn to 1.
+  }
+  local wd is min(PT_RATE, total / PT_TAU).
+  set ship:control:pitch to ptCmd(wd * ey / sn, ptRate[0], total * abs(ey) / sn).
+  set ship:control:yaw to ptCmd(wd * ex / sn, ptRate[1], total * abs(ex) / sn).
+  // roll: far from the target only stop the roll rate
+  local errR is arctan2(vdot(topRef, st), vdot(topRef, tp)).
+  if total > 20 { set ship:control:roll to ptCmd(0, ptRate[2], 0). }
+  else { set ship:control:roll to ptCmd(max(-PT_RATE, min(PT_RATE, errR / PT_TAU)), ptRate[2], abs(errR)). }
 
   // safety: the error must not grow
   if ptStartErr < 0 { set ptStartErr to total. }
