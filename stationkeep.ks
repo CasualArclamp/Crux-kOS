@@ -25,7 +25,7 @@ local TAU_DAYS is 2.              // days: time constant of the approach to the 
 local DV_MIN is 0.004.            // m/s: no burn smaller than this
 local ENG_MIN_DV is 1.0.          // m/s: larger burns use the engines, if the satellite has engines
 local ENG_TAIL is 0.3.            // m/s: the RCS thrusters make the end of an engine burn
-local E_SMALL is 0.00003.         // below this eccentricity the burns have no fixed place
+local E_SMALL is 0.0002.          // below this the orbit is circular: the apsides have no stable position
 local BURN_LEAD is 120.           // s: stop the warp and start to point this long before a burn
 local AIM_OK is 2.                // deg: pointing error that permits thrust
 local HIST_STEP is 600.           // s: time between two points of the path
@@ -128,7 +128,7 @@ local burnDv is 0.
 local burnTxt is "".
 local tSkip is 0.                 // no apsis burn before this time
 local tEval is 0.                 // no "now" burn before this time
-local accEst is 0.02.             // m/s2: RCS acceleration, measured in each burn
+local accEst is 0.1.              // m/s2: RCS acceleration, measured in each burn
 local hist is list().
 local tHist is 0.
 local logLines is list().
@@ -187,6 +187,9 @@ if running {
     print " ".
     set slot to askSlot().
   }
+  // stop commands that an earlier stopped run left on
+  set ship:control:neutralize to true.
+  rcs off.
   boxStart("stationkeep").
   boxEvent("PHASE STATION KEEPING").
   logMsg("Slot " + fmtSlot(slot, 2) + ". Error " + fmtSigned(wrapDeg(meanLng() - slot), 2) + " deg.").
@@ -316,8 +319,9 @@ function doBurn {
         set engThr to 1.
         set ship:control:fore to 0.
       } else {
+        // less thrust near the end: a small burn then stops at the correct value
         set engThr to 0.
-        set ship:control:fore to 1.
+        set ship:control:fore to max(0.05, min(1, dvLeft / (accEst * 1.5))).
       }
     }
     else {
@@ -355,7 +359,7 @@ function doBurn {
   local dvDone is abs(ship:orbit:semimajoraxis - sma0) * vc / (2 * sma0).
   local tUsed is time:seconds - t0.
   set totalDv to totalDv + dvDone.
-  if not useEng and tUsed > 2 and dvDone > 0.001 { set accEst to dvDone / tUsed. }
+  if not useEng and tUsed > 5 and dvDone > 1 { set accEst to dvDone / tUsed. }
   if ok {
     logMsg("Burn complete: " + fmtNum(dvDone, 3) + " m/s in " + round(tUsed, 1) + " s.").
   } else {
@@ -487,7 +491,10 @@ until not running {
       wait until kuniverse:timewarp:issettled.
     }
     if planKind = 1 { planBurn(). }
-    if time:seconds > tBurn + 600 {
+    if planKind = 0 or tBurn - time:seconds > BURN_LEAD + 60 {
+      // the new plan moved the burn point (the apsides move in an orbit that is almost circular)
+      set tSkip to time:seconds + 900.
+    } else if time:seconds > tBurn + 600 {
       // a manual warp went past the burn point
       logMsg("Burn point missed. The next one is used.").
       set tSkip to time:seconds + 900.
