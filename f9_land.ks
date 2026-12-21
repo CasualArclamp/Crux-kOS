@@ -60,7 +60,7 @@ local FIN_ROLL_K is 8.5.          // deg/s of roll for each kPa that gives a rol
 local FIN_ROLL_STOP is 15.        // deg/s: above this roll rate the fins get no roll command
 local FIN_ROLL_MAX is 0.1.        // largest roll command to the fins
 local AERO_AOA is 10.             // deg: largest angle of attack in the descent
-local AERO_Q_REF is 20.           // kPa: above this, the angle of attack decreases as 1/q (same side force)
+local AERO_Q_REF is 10.           // kPa: above this, the angle of attack decreases as 1/q (same side force)
 local AERO_SMOOTH is 1.5.         // s: time constant of the steering offset in the descent
 local LAND_GAIN_DIST is 150.      // m: error that gives the largest angle in the landing burn above LAND_AERO_Q
 local AERO_GAIN_DIST is 500.     // m: error that gives the largest angle of attack
@@ -645,7 +645,10 @@ function finSteer {
   }
   // The fins become stronger with the dynamic pressure. On the ninth flight
   // pitch and yaw oscillated by 5 deg above 70 kPa with a constant gain.
-  local fg is FIN_GAIN * min(1, FIN_Q_REF / max(1, qK)).
+  // Flight 12: with a gain that decreased as 1/q, the stage followed the
+  // command 6 to 7 deg late above 40 kPa, and the lift moved the landing
+  // point 600 m. The gain now decreases as 1/sqrt(q).
+  local fg is FIN_GAIN * min(1, sqrt(FIN_Q_REF / max(1, qK))).
   set ship:control:pitch to finSign * fg * ship:control:pitch.
   set ship:control:yaw to finSign * fg * ship:control:yaw.
   // Roll. The eighth flight measured the fins: a roll command of 1 gives about

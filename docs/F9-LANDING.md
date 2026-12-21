@@ -545,3 +545,25 @@ Corrections, not flown:
 - The ignition is one check early. The centre engine part then uses less thrust. A late ignition has no correction.
 - A new fall simulation with drag gives the impact point in the descent through the air. The drag curve is from flights 10 and 11.
 
+## Flight 12: first landing with the three-engine burn
+
+The booster landed at 1.4 m/s, 596 m from the landing point.
+
+| Item | Value |
+|---|---|
+| Ignition | 4.6 km, 561 m/s |
+| Three-engine part | 8 s, to 145 m/s at 1.5 km |
+| Centre engine part | 21 s at 50 % to 68 % thrust |
+| Predicted stop height | 0 m to 2 m in the last 1 km |
+| Propellant left | 9 t (flight 10: 7 t) |
+
+Cause of the 596 m: between 30 km and 21 km the stage flew at 10 deg angle
+of attack to make the fall longer. Above 40 kPa the fins were too weak to
+turn the stage back: it followed the command 6 to 7 deg late. The lift then
+moved the landing point too far.
+
+Corrections, not flown:
+
+- The fin gain decreases as 1/sqrt(q) above 40 kPa, not as 1/q.
+- The angle of attack decreases above 10 kPa, not above 20 kPa.
+
