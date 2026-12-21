@@ -22,7 +22,8 @@ parameter slotArg is "".
 local BOX_DEG is 0.1.             // deg: half-width of the slot box
 local DRIFT_MAX is 5.             // deg/day: largest drift rate on the way to the slot
 local TAU_DAYS is 2.              // days: time constant of the approach to the slot
-local DV_MIN is 0.004.            // m/s: no burn smaller than this
+local DV_MIN is 0.02.             // m/s: no burn smaller than this
+local DV_DRIFT is 0.1.            // m/s: no smaller burn while the satellite is more than 1 deg from the slot
 local ENG_MIN_DV is 1.0.          // m/s: larger burns use the engines, if the satellite has engines
 local ENG_TAIL is 0.3.            // m/s: the RCS thrusters make the end of an engine burn
 local E_SMALL is 0.0002.          // below this the orbit is circular: the apsides have no stable position
@@ -134,6 +135,8 @@ local tHist is 0.
 local logLines is list().
 local tStart is time:seconds.
 local totalDv is 0.
+local autoWarp is false.           // W: warp again after each burn, until the satellite is in the box
+local tWarpTo is 0.
 local burnStage is 0.             // 0 = no burn, 1 = the satellite points, 2 = thrust
 local burnPlan is 0.              // m/s of the burn in work
 local burnDone is 0.              // m/s done
@@ -218,6 +221,9 @@ function planBurn {
   local aDes is (mu / nDes ^ 2) ^ (1 / 3).
   local dvA is vc * (aDes - sma) / (2 * sma).
   local tNow is time:seconds.
+  // far from the slot, a small error of the drift rate is not important
+  local dvLimit is DV_MIN.
+  if abs(errL) > 1 { set dvLimit to DV_DRIFT. }
   if ec > E_SMALL {
     // half of the correction at each apsis, plus the part that makes the orbit circular:
     // forward at the apogee, backward at the perigee
@@ -236,7 +242,7 @@ function planBurn {
       set burnDv to dvA / 2 - dvE.
       set burnTxt to "PERIGEE".
     }
-  } else if abs(dvA) >= DV_MIN and tNow >= tEval {
+  } else if abs(dvA) >= dvLimit and tNow >= tEval {
     set planKind to 2.
     set tBurn to tNow + BURN_LEAD + 10.
     set burnDv to dvA.
@@ -533,9 +539,42 @@ until not running {
       logMsg("Slot " + fmtSlot(slot, 2) + ". Error " + fmtSigned(wrapDeg(meanLng() - slot), 2) + " deg.").
     }
     else if c = "W" {
+      set autoWarp to not autoWarp.
+      set tWarpTo to 0.
+      if autoWarp { logMsg("Auto warp on. Push W to stop it."). }
+      else {
+        kuniverse:timewarp:cancelwarp().
+        logMsg("Auto warp off.").
+      }
+    }
+  }
+  // auto warp: to the next burn, or to the point where the satellite must start to slow down
+  if autoWarp and not paused and kuniverse:timewarp:rate <= 1 and kuniverse:timewarp:issettled {
+    if tWarpTo > 0 and time:seconds < tWarpTo - 120 {
+      // the warp stopped before its end: you stopped it
+      set autoWarp to false.
+      set tWarpTo to 0.
+      logMsg("Auto warp off.").
+    } else if abs(errL) <= BOX_DEG and abs(driftRate()) < 0.05 and planKind = 0 {
+      set autoWarp to false.
+      set tWarpTo to 0.
+      logMsg("In the box. Auto warp off.").
+    } else {
       local tTo is time:seconds + 6 * 3600.
-      if planKind > 0 and not paused { set tTo to tBurn - BURN_LEAD - 5. }
-      if tTo - time:seconds > 60 { kuniverse:timewarp:warpto(tTo). }
+      if planKind > 0 { set tTo to tBurn - BURN_LEAD - 5. }
+      else {
+        local rt is driftRate().
+        local far is abs(errL) - DRIFT_MAX * TAU_DAYS.
+        if errL * rt < 0 and far > 0 and abs(rt) > 0.5 {
+          set tTo to max(tTo, time:seconds + far / abs(rt) * 86400 - 3600).
+        }
+        set tTo to max(tTo, tEval + 5).
+      }
+      if tTo - time:seconds > 60 {
+        set tWarpTo to tTo.
+        kuniverse:timewarp:warpto(tTo).
+        wait 1.
+      } else { set tWarpTo to 0. }
     }
   }
   drawAll().

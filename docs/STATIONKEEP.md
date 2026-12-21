@@ -75,7 +75,7 @@ BURN [############--------]  62% 5.57/8.98 m/s
 
 | Key | Function |
 |---|---|
-| `W` | Warp to the next burn. With no burn in the plan: warp 6 hours. |
+| `W` | Auto warp on or off. The script warps to each burn until the satellite is in the box. |
 | `S` | Type a new slot |
 | `P` | Pause or continue the control. The display continues. |
 | `Q` | Stop the script |
