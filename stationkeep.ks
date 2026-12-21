@@ -347,6 +347,8 @@ function doBurn {
   until not burning {
     local aim is ship:velocity:orbit * sg.
     pointStep(aim, topRef).
+    // the thrusters give no thrust in a warp
+    if kuniverse:timewarp:rate > 1 { kuniverse:timewarp:cancelwarp(). }
     local aNow is ship:orbit:semimajoraxis.
     set burnDone to abs(aNow - sma0) * vc / (2 * sma0).
     set burnAim to vang(aim, ship:facing:vector).
