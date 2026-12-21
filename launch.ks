@@ -83,9 +83,9 @@ function parseLng {
   if u:endswith("W") { set sg to -1. set u to u:substring(0, u:length - 1):trim. }
   else if u:endswith("E") { set u to u:substring(0, u:length - 1):trim. }
   if u:length = 0 { return 999. }
-  local v is u:tonumber(999).
-  if abs(v) > 360 { return 999. }
-  return wrapLng(sg * v).
+  local deg is u:tonumber(999).
+  if abs(deg) > 360 { return 999. }
+  return wrapLng(sg * deg).
 }
 function fmtLng {
   parameter x.
