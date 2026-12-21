@@ -23,7 +23,9 @@ runpath("0:/apogee.ks").
 ## Sequence
 
 1. The script warps to the apogee.
-2. It points the motor along the burn vector.
+2. It points the motor along the burn vector. The RCS controller of
+   `lib_point.ks` makes this turn, because the kOS steering overshoots on a
+   light satellite.
 3. If you typed a spin rate, it spins the satellite with RCS.
 4. It starts all engines that are not started.
 5. A solid motor burns until it is empty.

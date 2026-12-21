@@ -152,6 +152,7 @@ if tStart - time:seconds < 30 {
 }
 
 // ---------------- warp and point ----------------
+runoncepath("0:/lib_point.ks").
 local thr is 0.
 lock throttle to thr.
 sas off.
@@ -173,18 +174,27 @@ set steeringmanager:torqueepsilonmax to 0.01.
 set steeringmanager:rollcontrolanglerange to 2.
 rcs on.
 local steerVec is dvVec.
-lock steering to lookdirup(steerVec, topRef).
+// own RCS controller while the satellite coasts: the kOS steering overshoots
+pointInit().
 print "Pointing.".
 local spinStart is tStart.
 if spinRpm > 0 { set spinStart to tStart - SPIN_TIME. }
+local tPlan is 0.
 until time:seconds >= spinStart - ULLAGE_TIME {
   // the plan is updated until the burn, because the frame can turn
-  set posAp to positionat(ship, tAp) - body:position.
-  set velAp to velocityat(ship, tAp):orbit.
-  set dvVec to targetVel(posAp, velAp) - velAp.
-  set steerVec to dvVec.
-  wait 0.5.
+  if time:seconds - tPlan > 1 {
+    set tPlan to time:seconds.
+    set posAp to positionat(ship, tAp) - body:position.
+    set velAp to velocityat(ship, tAp):orbit.
+    set dvVec to targetVel(posAp, velAp) - velAp.
+    set steerVec to dvVec.
+  }
+  pointStep(steerVec, topRef).
+  wait 0.
 }
+pointStop().
+// the kOS steering holds the direction for the burn
+lock steering to lookdirup(steerVec, topRef).
 print "Pointing error " + round(vang(ship:facing:vector, steerVec), 1) + " deg.".
 
 // ---------------- spin ----------------
@@ -257,7 +267,8 @@ print "Velocity error " + round(err0, 1) + " m/s.".
 if trimMax > 0 and err0 > TRIM_DONE {
   print "RCS trim.".
   set steerVec to errorNow().
-  lock steering to lookdirup(steerVec, topRef).
+  // own RCS controller for the turn to the error direction
+  pointInit().
   local t0 is time:seconds.
   local checkTime is time:seconds.
   local checkErr is err0.
@@ -265,6 +276,7 @@ if trimMax > 0 and err0 > TRIM_DONE {
   until not trimming {
     local err is errorNow().
     set steerVec to err.
+    pointStep(err, topRef).
     if vang(ship:facing:vector, err) < 3 {
       set ship:control:fore to 1.
     } else {
@@ -289,8 +301,9 @@ if trimMax > 0 and err0 > TRIM_DONE {
       set checkTime to time:seconds.
       set checkErr to err:mag.
     }
-    wait 0.1.
+    wait 0.
   }
+  pointStop().
   set ship:control:fore to 0.
 }
 
