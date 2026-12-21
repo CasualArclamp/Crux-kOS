@@ -1,0 +1,130 @@
+# Station keeping
+
+`stationkeep.ks` runs on a satellite in geostationary orbit. It moves the
+satellite to a slot on the equator and holds it there. It uses the RCS
+thrusters of the satellite.
+
+## Start
+
+The satellite must have a kOS processor, RCS thrusters and hydrazine. The
+satellites in `subassemblies/` have them.
+
+1. Release the satellite from the launcher.
+2. Open the kOS terminal of the satellite.
+3. Type these two lines:
+
+```
+switch to 0.
+run stationkeep.
+```
+
+4. Type the slot longitude, for example `150E` or `34.5W`, and push Enter.
+
+Push Enter with no text to hold the longitude that the satellite has now.
+You can also give the slot as a parameter: `runpath("0:/stationkeep.ks", "150E").`
+
+The script stops if the orbit period is more than 10% different from one
+rotation of the Earth.
+
+## Display
+
+```
+CRUX-OS STATION KEEPING              T+ 2d 04:11
+SLOT 150.0 E  BOX +-0.10 deg      MODE: HOLD
+
+ LAT +0.10 +-----------------------------+
+           |                             |
+           |           . . .             |
+      0.00 |- - - - - .- - + -.- - - - - |
+           |           . .   O           |
+           |                             |
+     -0.10 +-----------------------------+
+         149.90 E      150.00 E      150.10 E
+
+LNG   150.031 E          DRIFT -0.012 deg/day
+MEAN  150.028 E          TO SLOT -0.028 deg
+INC   0.021 deg          ECC   0.00031
+PERIOD ERR -1.4 s        HYDRAZINE 118.0 L
+NEXT BURN  0.040 m/s EAST in 05:12:40
+USED 0.46 m/s   KEYS: W warp  S slot  P pause  Q quit
+```
+
+| Item | Meaning |
+|---|---|
+| Plot | Longitude to the right (east) and latitude up. The frame is the slot box. |
+| `+` | The slot |
+| `O` | The satellite now |
+| `.` | The path of the last day, one point each 10 minutes |
+| `\|` | The limits of the box, when the plot shows a larger area |
+| `LNG` | Longitude now |
+| `MEAN` | Longitude without the daily movement that the eccentricity gives |
+| `DRIFT` | Drift rate to the east |
+| `MODE` | `DRIFT` on the way to the slot, `HOLD` in the box, `BURN`, or `PAUSED` |
+
+The plot shows a larger area while the satellite is not in the box.
+
+## Keys
+
+| Key | Function |
+|---|---|
+| `W` | Warp to the next burn. With no burn in the plan: warp 6 hours. |
+| `S` | Type a new slot |
+| `P` | Pause or continue the control. The display continues. |
+| `Q` | Stop the script |
+
+If you warp with the KSP controls, the script stops the warp before a burn. A
+very fast warp can go past the burn point. The script then uses the next one.
+
+## Control method
+
+A satellite above the geostationary altitude moves west, and one below it
+moves east. Thus the script controls the longitude with the size of the orbit.
+
+1. It calculates the drift rate that brings the satellite to the slot in
+   about 2 days. The limit is 5° each day.
+2. It calculates the change of the orbit size that gives this drift rate.
+3. It makes half of the change at the apogee and half at the perigee.
+4. It adds a forward burn at the apogee and a backward burn at the perigee.
+   These two burns make the orbit circular.
+5. When the orbit is almost circular, the apogee has no fixed place. The
+   script then makes the burn immediately.
+
+For each burn, the satellite points along the orbit with the RCS controller of
+`lib_point.ks`. It then fires its thrusters forward until the orbit size is
+correct. After the burn, the RCS is off.
+
+The script does not control the inclination. The display shows it.
+
+## Propellant use
+
+These values come from a simulation with a two-body model:
+
+| Case | Time to the box | Delta-v |
+|---|---|---|
+| 7° from the slot, eccentricity 0.002 | 6.5 days | 18 m/s |
+| 60° from the slot | 19 days | 29 m/s |
+| 0.3° from the slot, circular orbit | 2.2 days | 1 m/s |
+
+The large satellite bus has about 200 m/s of delta-v.
+
+## Settings
+
+The settings are at the top of `stationkeep.ks`.
+
+| Name | Default | Function |
+|---|---|---|
+| `BOX_DEG` | 0.1° | Half-width of the slot box |
+| `DRIFT_MAX` | 5°/day | Largest drift rate on the way to the slot |
+| `TAU_DAYS` | 2 days | Time constant of the approach |
+| `DV_MIN` | 0.004 m/s | The smallest burn |
+| `BURN_LEAD` | 120 s | The warp stops this long before a burn |
+
+## Black box
+
+The script writes `Ships/Script/logs/stationkeep_<vessel>_<time>.csv`, one
+line each 10 minutes and one line for each burn. Refer to
+[Black box](BLACKBOX.md).
+
+## Test status
+
+The control method is tested in a simulation only. The script is not flown.

@@ -14,6 +14,7 @@ before the first flight.
 | `launch.ks` | `launch_<vessel>_<time>.csv` |
 | `crux_geo.ks` | The file of `launch.ks`. After a restart in orbit: `crux_geo_<vessel>_<time>.csv` |
 | `apogee.ks` | `apogee_<vessel>_<time>.csv` |
+| `stationkeep.ks` | `stationkeep_<vessel>_<time>.csv`, one line each 10 minutes |
 
 The recorder writes one line each second. It also writes a line for each
 phase change and each message of the flight log. It writes only while the
