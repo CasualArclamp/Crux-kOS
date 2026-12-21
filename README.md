@@ -16,7 +16,7 @@ burn and the burn at the apogee with no pilot input.
 / /__ / /_/ _/ /_/ /  >   </____/ /_/ /_\__ \
 \___//_/ |_| \____/  /_/ \_\    \____//_____/
  _ _ __ ___ _  __ _ ___ __ _ _  ___ _ __ _ ___
-    C R U X - O S   //   FLIGHT WARE   // v1.0
+    C R U X - O S   //   FLIGHT WARE   // v1.1
 ```
 
 ## Scripts
