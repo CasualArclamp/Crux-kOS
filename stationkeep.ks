@@ -313,6 +313,9 @@ function doBurn {
   // start so that the middle of the burn is at the planned time
   local tGo is tBurn - abs(dv) / accUse / 2.
   local tPoint is time:seconds.
+  ptTrace:clear().
+  set ptTraceOn to true.
+  set ptSasSeen to 0.
   local tDraw is 0.
   // the black box records each second in a burn
   local boxSlow is BOX_PERIOD.
@@ -406,6 +409,9 @@ function doBurn {
   rcs off.
   set BOX_PERIOD to boxSlow.
   set burnStage to 0.
+  set ptTraceOn to false.
+  if ptSasSeen > 0 { logMsg("The SAS was on " + ptSasSeen + " times. It works against the turn."). }
+  pointTraceDump("0:/logs/point_" + round(time:seconds) + ".csv").
   local dvDone is abs(ship:orbit:semimajoraxis - sma0) * vc / (2 * sma0).
   local tUsed is time:seconds - t0.
   set totalDv to totalDv + dvDone.

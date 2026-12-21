@@ -61,6 +61,28 @@ function pointStop {
   set ship:control:roll to 0.
 }
 global ptBand is PT_BAND.
+global ptTrace is list().      // record of each control step, for a fault search
+global ptTraceOn is false.
+global ptSasSeen is 0.         // number of steps that found the SAS on
+function pointTraceDump {
+  // writes the record to a file, 40 steps in each write
+  parameter fileName.
+  log "t,dt,total,rate_pitch,rate_yaw,rate_roll,cmd_pitch,cmd_yaw,cmd_roll,spin,sas_seen" to fileName.
+  local buf is "".
+  local cnt is 0.
+  for ln in ptTrace {
+    if cnt > 0 { set buf to buf + char(10). }
+    set buf to buf + ln.
+    set cnt to cnt + 1.
+    if cnt >= 40 {
+      log buf to fileName.
+      set buf to "".
+      set cnt to 0.
+    }
+  }
+  if cnt > 0 { log buf to fileName. }
+  ptTrace:clear().
+}
 global ptPulseEnd is list(0, 0, 0).
 global ptQuiet is list(0, 0, 0).
 global ptSign is list(0, 0, 0).
@@ -171,6 +193,15 @@ function pointStep {
   if total > 20 { set ship:control:roll to ptCmd(0, ptRate[2], 0, 2). }
   else { set ship:control:roll to ptCmd(max(-PT_RATE, min(PT_RATE, errR / PT_TAU)), ptRate[2], abs(errR), 2). }
 
+  // the SAS works against this controller: keep it off
+  if sas {
+    sas off.
+    set ptSasSeen to ptSasSeen + 1.
+  }
+  if ptTraceOn and ptTrace:length < 6000 {
+    ptTrace:add(round(now, 2) + "," + round(dt, 3) + "," + round(total, 2) + "," + round(ptRate[0], 3) + "," + round(ptRate[1], 3) + "," + round(ptRate[2], 3)
+      + "," + ship:control:pitch + "," + ship:control:yaw + "," + ship:control:roll + "," + round(ship:angularvel:mag * constant:radtodeg, 3) + "," + ptSasSeen).
+  }
   // safety: the error must not grow
   if ptStartErr < 0 { set ptStartErr to total. }
   if now - ptStartT > 25 and total > ptStartErr + 20 {
