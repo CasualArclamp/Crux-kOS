@@ -153,6 +153,10 @@ if tStart - time:seconds < 30 {
 
 // ---------------- warp and point ----------------
 runoncepath("0:/lib_point.ks").
+runoncepath("0:/lib_blackbox.ks").
+// black box: 0:/logs/apogee_<vessel>_<time>.csv
+boxStart("apogee").
+boxEvent("PHASE WARP TO THE APOGEE").
 local thr is 0.
 lock throttle to thr.
 sas off.
@@ -177,6 +181,7 @@ local steerVec is dvVec.
 // own RCS controller while the satellite coasts: the kOS steering overshoots
 pointInit().
 print "Pointing.".
+boxEvent("PHASE POINTING").
 local spinStart is tStart.
 if spinRpm > 0 { set spinStart to tStart - SPIN_TIME. }
 local tPlan is 0.
@@ -190,6 +195,7 @@ until time:seconds >= spinStart - ULLAGE_TIME {
     set steerVec to dvVec.
   }
   pointStep(steerVec, topRef).
+  boxStep().
   wait 0.
 }
 pointStop().
@@ -202,6 +208,7 @@ local spinSign is 0.
 if spinRpm > 0 {
   wait until time:seconds >= spinStart.
   print "Spin-up.".
+  boxEvent("PHASE SPIN-UP").
   local wTarget is spinRpm * 2 * constant:pi / 60.
   unlock steering.
   set ship:control:roll to 1.
@@ -229,6 +236,7 @@ if hasEngine {
     print "No ignition.".
   } else {
     print "Ignition.".
+    boxEvent("PHASE APOGEE BURN").
     local dir0 is steerVec:normalized.
     local zeroSince is -1.
     local burning is true.
@@ -244,10 +252,12 @@ if hasEngine {
       } else {
         set zeroSince to -1.
       }
+      boxStep().
       wait 0.
     }
     set thr to 0.
     print "Burn complete after " + round(time:seconds - t0, 1) + " s.".
+    boxEvent("Burn complete after " + round(time:seconds - t0, 1) + " s").
   }
 }
 set thr to 0.
@@ -264,8 +274,10 @@ if spinSign <> 0 {
 // ---------------- RCS trim ----------------
 local err0 is errorNow():mag.
 print "Velocity error " + round(err0, 1) + " m/s.".
+boxEvent("Velocity error " + round(err0, 1) + " m/s").
 if trimMax > 0 and err0 > TRIM_DONE {
   print "RCS trim.".
+  boxEvent("PHASE RCS TRIM").
   set steerVec to errorNow().
   // own RCS controller for the turn to the error direction
   pointInit().
@@ -301,6 +313,7 @@ if trimMax > 0 and err0 > TRIM_DONE {
       set checkTime to time:seconds.
       set checkErr to err:mag.
     }
+    boxStep().
     wait 0.
   }
   pointStop().
@@ -320,4 +333,6 @@ print "Orbit " + round(ship:periapsis / 1000, 1) + " x " + round(ship:apoapsis /
 print "Inclination " + round(ship:orbit:inclination, 3) + " deg.".
 print "Period " + round(ship:orbit:period, 1) + " s. Body rotation " + round(body:rotationperiod, 1) + " s.".
 print "Remaining velocity error " + round(errorNow():mag, 2) + " m/s.".
+boxEvent("PHASE COMPLETE").
+boxEvent("Orbit " + round(ship:periapsis / 1000, 1) + " x " + round(ship:apoapsis / 1000, 1) + " km; inclination " + round(ship:orbit:inclination, 3) + " deg; error " + round(errorNow():mag, 2) + " m/s").
 print "Script complete.".

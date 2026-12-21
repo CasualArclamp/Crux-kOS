@@ -33,6 +33,7 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | Apogee motor option | New. |
 | Parking orbits to wait | New. |
 | GEO longitude question | New. The position calculation is not flown. |
+| Black box in `launch.ks`, `crux_geo.ks` and `apogee.ks` | New. Not flown. |
 | Warp when the stage is still | The first limit was too strict. The new limit is not flown. |
 | Stage computer off after the release | New. |
 | Four boosters | Two boosters use the same logic. |

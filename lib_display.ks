@@ -84,6 +84,8 @@ function dispInit {
 function dispPhase {
   parameter txt.
   set dispPhaseTxt to txt.
+  // black box, if lib_blackbox.ks is loaded
+  if defined boxOn { boxEvent("PHASE " + txt). }
 }
 function dispSet {
   parameter key, txt.
@@ -98,6 +100,7 @@ function dispTarget {
 }
 function dispLog {
   parameter txt.
+  if defined boxOn { boxEvent(txt). }
   if not dispOn {
     print txt.
     return.
@@ -112,6 +115,7 @@ function dispLog {
   }
 }
 function dispDraw {
+  if defined boxOn { boxStep(). }
   if not dispOn { return. }
   if time:seconds - dispT < 0.5 { return. }
   set dispT to time:seconds.

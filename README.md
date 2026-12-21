@@ -29,6 +29,7 @@ burn and the burn at the apogee with no pilot input.
 | `f9_orbit.ks`, `f9_land.ks` | Falcon 9 flight with a booster landing at the launch site. |
 | `lib_display.ks` | Flight display in the kOS terminal. |
 | `lib_point.ks` | Attitude control with RCS for a stage that coasts. |
+| `lib_blackbox.ks` | Black box: one CSV line each second in `logs/`. |
 | `lib_splash.ks` | Start screen of Crux-OS. |
 | `boot/` | Boot files that start a script on the pad. |
 | `craft/` | Craft files of the Crux launchers, with and without a satellite, and of a Falcon 1. |
@@ -45,6 +46,7 @@ burn and the burn at the apogee with no pilot input.
 - [Apogee script](docs/APOGEE.md)
 - [Falcon 9 booster landing](docs/F9-LANDING.md)
 - [Craft files](docs/CRAFT.md)
+- [Black box](docs/BLACKBOX.md)
 - [Satellite subassemblies](docs/SUBASSEMBLIES.md)
 - [Settings](docs/SETTINGS.md)
 - [Test status](docs/STATUS.md)

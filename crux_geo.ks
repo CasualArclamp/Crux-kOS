@@ -84,6 +84,9 @@ set ship:control:neutralize to true.
 set config:ipu to 2000.
 runoncepath("0:/lib_display.ks").
 runoncepath("0:/lib_point.ks").
+runoncepath("0:/lib_blackbox.ks").
+// black box: launch.ks started it on the pad; start it here after a restart in orbit
+boxStart("crux_geo").
 if not dispOn { dispInit(ship:name). }
 dispTarget(0, GEO_ALT * 1000).
 dispSet("A", "").

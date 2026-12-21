@@ -397,7 +397,10 @@ if launchAz < 0 { set launchAz to launchAz + 360. }
 // ---------------- countdown and lift-off ----------------
 runoncepath("0:/lib_display.ks").
 runoncepath("0:/lib_point.ks").
+runoncepath("0:/lib_blackbox.ks").
 set config:ipu to 2000.
+// black box: 0:/logs/launch_<vessel>_<time>.csv
+boxStart("launch").
 dispInit(ship:name).
 dispTarget(vPark, parkAlt).
 dispPhase("COUNTDOWN").
