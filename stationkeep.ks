@@ -321,7 +321,8 @@ function doBurn {
       } else {
         // less thrust near the end: a small burn then stops at the correct value
         set engThr to 0.
-        set ship:control:fore to max(0.05, min(1, dvLeft / (accEst * 1.5))).
+        // not below 30 %: the thrusters give no thrust for a very small command
+        set ship:control:fore to max(0.3, min(1, dvLeft / accEst)).
       }
     }
     else {
@@ -331,7 +332,8 @@ function doBurn {
       set tCheck to time:seconds.
       set aCheck to aNow.
     }
-    if sg * (aTarget - aNow) <= 0 { set burning to false. }
+    // complete at the target, or 0.003 m/s before it
+    if dvLeft <= 0.003 { set burning to false. }
     if time:seconds - tCheck > 20 {
       // the orbit must change, or the thrusters have no propellant or no thrust forward
       if sg * (aNow - aCheck) < 20 {
