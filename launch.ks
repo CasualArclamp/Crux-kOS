@@ -184,7 +184,8 @@ if orbType = 0 and finalAp > 0 { set circMode to round(ask("At the apogee: 0 no 
 // Position on the equator for an orbit of the GEO type. 999 = no target.
 local GEO_MAX_WAIT is 16.         // parking orbits: the longest wait for the position
 local geoLng is 999.
-if finalAp > 0 and circMode = 2 and (preset:length = 0 or preset:haskey("geolng")) {
+// crux_geo.ks makes the circular burn itself: it gives the longitude with circ mode 0
+if finalAp > 0 and ((circMode = 2 and preset:length = 0) or preset:haskey("geolng")) {
   set geoLng to askLng("GEO longitude, for example 150E or 34.5W (Enter = none)", "geolng").
 }
 // Extra time in the parking orbit. It moves the final position along the equator.
