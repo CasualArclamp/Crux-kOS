@@ -27,7 +27,7 @@ local DV_DRIFT is 0.1.            // m/s: no smaller burn while the satellite is
 local ENG_MIN_DV is 1.0.          // m/s: larger burns use the engines, if the satellite has engines
 local ENG_TAIL is 0.3.            // m/s: the RCS thrusters make the end of an engine burn
 local E_SMALL is 0.0002.          // below this the orbit is circular: the apsides have no stable position
-local BURN_LEAD is 120.           // s: stop the warp and start to point this long before a burn
+local BURN_LEAD is 240.           // s: the warp stops this long before a burn
 local AIM_OK is 2.                // deg: pointing error that permits thrust
 local HIST_STEP is 600.           // s: time between two points of the path
 local HIST_MAX is 144.            // points of the path: 144 x 600 s = one day
@@ -193,6 +193,26 @@ if running {
   // stop commands that an earlier stopped run left on
   set ship:control:neutralize to true.
   rcs off.
+  // a light satellite turns quickly: use a slow turn and a low gain
+  set PT_RATE to 2.
+  set PT_BAND to 1.5.
+  // stop a spin
+  if ship:angularvel:mag * constant:radtodeg > 0.3 {
+    print "The satellite turns. Stop the turn.".
+    rcs on.
+    pointInit().
+    local holdVec is ship:facing:vector.
+    local holdTop is ship:facing:topvector.
+    local tSpin is time:seconds.
+    until time:seconds - tSpin > 90 or (time:seconds - tSpin > 3 and ship:angularvel:mag * constant:radtodeg < 0.1) {
+      pointStep(holdVec, holdTop).
+      wait 0.
+    }
+    pointStop().
+    unlock steering.
+    set ship:control:neutralize to true.
+    rcs off.
+  }
   boxStart("stationkeep").
   boxEvent("PHASE STATION KEEPING").
   logMsg("Slot " + fmtSlot(slot, 2) + ". Error " + fmtSigned(wrapDeg(meanLng() - slot), 2) + " deg.").
