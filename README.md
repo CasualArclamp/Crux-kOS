@@ -32,6 +32,7 @@ burn and the burn at the apogee with no pilot input.
 | `lib_splash.ks` | Start screen of Crux-OS. |
 | `boot/` | Boot files that start a script on the pad. |
 | `craft/` | Craft files of the Crux launchers, with and without a satellite, and of a Falcon 1. |
+| `subassemblies/` | Eight communication satellites for LEO, MEO, HEO and GEO. |
 
 ## Documents
 
@@ -44,6 +45,7 @@ burn and the burn at the apogee with no pilot input.
 - [Apogee script](docs/APOGEE.md)
 - [Falcon 9 booster landing](docs/F9-LANDING.md)
 - [Craft files](docs/CRAFT.md)
+- [Satellite subassemblies](docs/SUBASSEMBLIES.md)
 - [Settings](docs/SETTINGS.md)
 - [Test status](docs/STATUS.md)
 
