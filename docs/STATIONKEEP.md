@@ -101,6 +101,10 @@ For each burn, the satellite points along the orbit with the RCS controller of
 `lib_point.ks`. It then fires its thrusters forward until the orbit size is
 correct. After the burn, the RCS is off.
 
+If the satellite has engines, a burn of 1 m/s or more uses them. The engines
+must point along the axis of the satellite. The RCS thrusters make the last
+0.3 m/s of the burn, because the engines have no throttle control.
+
 The script does not control the inclination. The display shows it.
 
 ## Propellant use

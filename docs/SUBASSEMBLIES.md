@@ -11,7 +11,9 @@ Each one is a payload for a launcher that you make or load.
 
 ## Large bus, 1.3 t
 
-The large bus has four RCS blocks and 125 L of hydrazine. Use a 1.5 m
+The large bus has eight RCS blocks in two rings, two 1 kN hydrazine engines
+(SE-01K of EDBMods) and 125 L of hydrazine. The engines are on the +X and -X
+faces and have no icon in the staging list: `stationkeep.ks` starts them. Use a 1.5 m
 decoupler. Each satellite has a UHF whip for telemetry.
 
 | File | Orbit | Solar power | Antennas |

@@ -23,6 +23,8 @@ local BOX_DEG is 0.1.             // deg: half-width of the slot box
 local DRIFT_MAX is 5.             // deg/day: largest drift rate on the way to the slot
 local TAU_DAYS is 2.              // days: time constant of the approach to the slot
 local DV_MIN is 0.004.            // m/s: no burn smaller than this
+local ENG_MIN_DV is 1.0.          // m/s: larger burns use the engines, if the satellite has engines
+local ENG_TAIL is 0.3.            // m/s: the RCS thrusters make the end of an engine burn
 local E_SMALL is 0.00003.         // below this eccentricity the burns have no fixed place
 local BURN_LEAD is 120.           // s: stop the warp and start to point this long before a burn
 local AIM_OK is 2.                // deg: pointing error that permits thrust
@@ -256,8 +258,28 @@ function doBurn {
   rcs on.
   pointInit().
   local topRef is ship:facing:topvector.
+  // engines that point along the satellite axis make the large burns
+  local engs is list().
+  list engines in engs.
+  local useEng is engs:length > 0 and abs(dv) >= ENG_MIN_DV.
+  local engThr is 0.
+  local accUse is accEst.
+  if useEng {
+    local engKn is 0.
+    for en in engs {
+      if not en:ignition { en:activate(). }
+      set engKn to engKn + en:possiblethrust.
+    }
+    if engKn > 0 {
+      set accUse to engKn / ship:mass.
+      lock throttle to engThr.
+      logMsg("Engines: " + engs:length + " with " + fmtNum(engKn, 2) + " kN.").
+    } else {
+      set useEng to false.
+    }
+  }
   // start so that the middle of the burn is at the planned time
-  local tGo is tBurn - abs(dv) / accEst / 2.
+  local tGo is tBurn - abs(dv) / accUse / 2.
   local tPoint is time:seconds.
   local aimed is false.
   set burnStage to 1.
@@ -288,9 +310,19 @@ function doBurn {
     local aNow is ship:orbit:semimajoraxis.
     set burnDone to abs(aNow - sma0) * vc / (2 * sma0).
     set burnAim to vang(aim, ship:facing:vector).
-    if vang(aim, ship:facing:vector) < 5 { set ship:control:fore to 1. }
+    local dvLeft is sg * (aTarget - aNow) * vc / (2 * sma0).
+    if vang(aim, ship:facing:vector) < 5 {
+      if useEng and dvLeft > ENG_TAIL {
+        set engThr to 1.
+        set ship:control:fore to 0.
+      } else {
+        set engThr to 0.
+        set ship:control:fore to 1.
+      }
+    }
     else {
       // no thrust while the satellite turns: do not count this time in the thrust check
+      set engThr to 0.
       set ship:control:fore to 0.
       set tCheck to time:seconds.
       set aCheck to aNow.
@@ -310,6 +342,12 @@ function doBurn {
     wait 0.
   }
   set ship:control:fore to 0.
+  if useEng {
+    set engThr to 0.
+    unlock throttle.
+    set ship:control:pilotmainthrottle to 0.
+    for en in engs { en:shutdown(). }
+  }
   pointStop().
   set ship:control:neutralize to true.
   rcs off.
@@ -317,12 +355,12 @@ function doBurn {
   local dvDone is abs(ship:orbit:semimajoraxis - sma0) * vc / (2 * sma0).
   local tUsed is time:seconds - t0.
   set totalDv to totalDv + dvDone.
-  if tUsed > 2 and dvDone > 0.001 { set accEst to dvDone / tUsed. }
+  if not useEng and tUsed > 2 and dvDone > 0.001 { set accEst to dvDone / tUsed. }
   if ok {
     logMsg("Burn complete: " + fmtNum(dvDone, 3) + " m/s in " + round(tUsed, 1) + " s.").
   } else {
     set paused to true.
-    logMsg("No RCS thrust. Paused. Push P to continue.").
+    logMsg("No thrust. Paused. Push P to continue.").
   }
   set tSkip to time:seconds + 900.
   set tEval to time:seconds + 6 * 3600.
