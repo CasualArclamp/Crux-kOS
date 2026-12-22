@@ -719,3 +719,13 @@ The booster landed at 1.8 m/s with 8.3 t of propellant, 35 m west and 98 m south
 
 The roll rate in the boostback on one engine was 1 deg/s, and the gimbal moved for roll. A large torque factor did not stop the roll controller of kOS: its integral part grew. `rollCtl(false)` now sets the three gains of the roll controller to zero. Not flown.
 
+## Flight 19: 204 m from the point
+
+The booster landed at 2.3 m/s with 8.9 t of propellant, 153 m short and 130 m north of the point. It landed on the edge of the pad structure and lost a grid fin.
+
+| Fault | Data | Correction (not flown) |
+|---|---|---|
+| The error stayed at 300 m from 297 s to the ignition | The angle of attack limit was 1.3 deg at 78 kPa: about 1 m/s2 of side force | `AERO_Q_REF` 10 to 30: three times the side force |
+| The top moved 5 deg above 100 kPa | The fin commands were at their limit on alternate sides | `FIN_Q_HIGH` 80: above it the fin gain decreases as 1/q |
+| The top went 10 deg north at the ignition command | The kOS steering took the control 3 s before the thrust and moved the fins with its full gain. The lift gave 20 m/s across the track. | The fin controller keeps the control until the side engines start |
+

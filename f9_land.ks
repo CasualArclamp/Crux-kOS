@@ -62,12 +62,13 @@ local ENTRY_TILT is 6.            // deg: largest steering angle in the entry bu
 local FIN_Q_ON is 3.              // kPa: above this dynamic pressure the grid fins steer and the RCS is off
 local FIN_Q_OFF is 1.5.           // kPa: below this the RCS steers again
 local FIN_GAIN is 0.6.
+local FIN_Q_HIGH is 80.           // kPa: above this, the fin gain decreases faster
 local FIN_Q_REF is 40.            // kPa: above this, the fin gain for pitch and yaw decreases as 1/q
 local FIN_ROLL_K is 8.5.          // deg/s of roll for each kPa that gives a roll command of 1 (loop gain about 1 /s)
 local FIN_ROLL_STOP is 15.        // deg/s: above this roll rate the fins get no roll command
 local FIN_ROLL_MAX is 0.1.        // largest roll command to the fins
 local AERO_AOA is 10.             // deg: largest angle of attack in the descent
-local AERO_Q_REF is 10.           // kPa: above this, the angle of attack decreases as 1/q (same side force)
+local AERO_Q_REF is 30.           // kPa: above this, the angle of attack decreases as 1/q (same side force)
 local AERO_SMOOTH is 1.5.         // s: time constant of the steering offset in the descent
 local LAND_GAIN_DIST is 150.      // m: error that gives the largest angle in the landing burn above LAND_AERO_Q
 local AERO_GAIN_DIST is 500.     // m: error that gives the largest angle of attack
@@ -744,7 +745,10 @@ function finSteer {
   // Flight 12: with a gain that decreased as 1/q, the stage followed the
   // command 6 to 7 deg late above 40 kPa, and the lift moved the landing
   // point 600 m. The gain now decreases as 1/sqrt(q).
-  local fg is FIN_GAIN * min(1, sqrt(FIN_Q_REF / max(1, qK))).
+  // Flight 19: above 100 kPa the fin commands were at their limit on
+  // alternate sides and the top moved 5 deg. Above FIN_Q_HIGH the gain
+  // decreases as 1/q.
+  local fg is FIN_GAIN * min(1, sqrt(FIN_Q_REF / max(1, qK))) * min(1, FIN_Q_HIGH / max(1, qK)).
   set ship:control:pitch to finSign * fg * ship:control:pitch.
   set ship:control:yaw to finSign * fg * ship:control:yaw.
   // Roll. The eighth flight measured the fins: a roll command of 1 gives about
@@ -1243,7 +1247,13 @@ if go {
   dispPhase("LANDING BURN").
   if not land1 { set fallOk to false. }
   evt("Landing burn " + round(bnd:bottomaltradar) + " m " + round(ship:velocity:surface:mag) + " m/s err " + round(aeroErr():mag) + " m.").
-  if not mjTry() {
+  // Flight 19: the kOS steering took the control at the ignition command,
+  // 3 s before the thrust. It moved the grid fins with its full gain at
+  // 106 kPa, the top went 10 deg to the side, and the lift gave 20 m/s across
+  // the track. Thus the fin controller of the descent keeps the control while
+  // the centre engine is at minimum thrust.
+  local ownSteer is land1 and not mjOn.
+  if not ownSteer and not mjTry() {
     pointStop().
     rollCtl(not (land1 or landN = 1)).
     lock steering to lookdirup(steerVec, ship:facing:topvector).
@@ -1302,6 +1312,11 @@ if go {
         set thr to lever(LAND_3_FRAC).
         for e in sideEngs { e:activate(). }
         set fallOk to false.
+        if ownSteer {
+          set ownSteer to false.
+          pointStop().
+          lock steering to lookdirup(steerVec, ship:facing:topvector).
+        }
         rollCtl(true).
         evt("Side engines on at " + round(hNow) + " m; " + round(spd) + " m/s; " + round(ship:q * constant:atmtokpa) + " kPa.").
       }
@@ -1365,6 +1380,11 @@ if go {
         set land1 to false.
         set tL3 to time:seconds.
       }
+      if ownSteer {
+        set ownSteer to false.
+        pointStop().
+        lock steering to lookdirup(steerVec, ship:facing:topvector).
+      }
       for e in sideEngs { e:activate(). }
       evt("WARNING: no thrust. Side engines on.").
     }
@@ -1427,7 +1447,9 @@ if go {
     set tdSpeed to vd.
     if ship:status = "LANDED" or ship:status = "SPLASHED" or hNow < 0.4 { break. }
     if time:seconds - tL > 5 and vd < -0.5 and hNow < 6 { break. }
-    steerTick(true).
+    // the fin controller keeps the integral term of the descent
+    if ownSteer { set steerVec to (steerVec + aeroInt):normalized. }
+    steerTick(not ownSteer).
     showErr(horiz(tgtVec())).
     wait 0.
   }
