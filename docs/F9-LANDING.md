@@ -740,3 +740,19 @@ The booster landed at 1.5 m/s with 7.9 t of propellant, 14 m from the point. Thi
 | Largest angle from retrograde at the ignition | 10.5 deg | 3.2 deg |
 | Distance from the point | 204 m | 14 m |
 
+## Flight 21: first landing at LZ-1, reserve 14 %
+
+The booster landed on the edge of the LZ-1 pad, 81 m from the point, with 2.9 t of propellant.
+
+| Item | Data |
+|---|---|
+| Propellant at the separation | 55.5 t (17 %: 67 t) |
+| Propellant at the landing | 2.9 t. The estimate was 2 t to 3 t. |
+| Error at the landing burn start | 65 m |
+| Position of the zone | The point is at the centre of the pad model, to about 20 m |
+| Cross-track error | The stage was 46 m north of the point at the ignition and 116 m north at 500 m. The dogleg brought it back to 74 m. |
+
+The cause of the cross-track movement in the landing burn is not known. The black box now records the steering error (`pred_north`, `pred_east`).
+
+The nozzles moved in small fast steps in the boostback. The settling time of the kOS steering in the boostback is now 5 s (`BB_STEER_TS`). Not flown.
+

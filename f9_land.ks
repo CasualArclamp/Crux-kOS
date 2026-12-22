@@ -59,6 +59,7 @@ local BLACK_BOX is true.           // record the flight in 0:/logs/f9_booster_<t
 local BB_PERIOD is 0.5.           // s: time between two records
 local RESIDUAL_T is 6.            // t: propellant that the engines cannot use, with the nitrogen
 local ENTRY_TILT is 6.            // deg: largest steering angle in the entry burn
+local BB_STEER_TS is 5.           // s: settling time of the kOS steering in the boostback (default 2)
 local FIN_Q_ON is 3.              // kPa: above this dynamic pressure the grid fins steer and the RCS is off
 local FIN_Q_OFF is 1.5.           // kPa: below this the RCS steers again
 local FIN_GAIN is 0.6.
@@ -119,6 +120,7 @@ local vacOk is false.
 local bnd is 0.
 local go is true.
 local mjOn is false.
+local bbEv is V(0, 0, 0).         // steering error of the descent and the landing burn, for the black box
 local rollSaved is false.
 local rollKp is 1.
 local rollKi is 0.1.
@@ -864,7 +866,7 @@ function bbStart {
   if not BLACK_BOX or not homeconnection:isconnected { return. }
   if not exists("0:/logs") { createdir("0:/logs"). }
   set bbFile to "0:/logs/f9_booster_" + round(time:seconds) + ".csv".
-  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,stop_h,fin,rcs_gas,tgt_north,tgt_east,roll_rate,roll_cmd,ctl_pitch,ctl_yaw,aoa,event" to bbFile.
+  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,stop_h,fin,rcs_gas,tgt_north,tgt_east,roll_rate,roll_cmd,ctl_pitch,ctl_yaw,aoa,pred_north,pred_east,event" to bbFile.
 }
 function bbRow {
   parameter errM, txt.
@@ -882,7 +884,7 @@ function bbRow {
     + "," + round(90 - vang(ship:up:vector, ship:facing:vector), 1) + "," + round(hdg, 1)
     + "," + round(vang(ship:facing:vector, steerVec), 1) + "," + round(ship:mass, 2) + "," + round(propT(), 2)
     + "," + round(engThrust()) + "," + round(thr, 2) + "," + round(ship:q * constant:atmtokpa, 2)
-    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + round(hStop) + "," + finTxt + "," + round(gasNow()) + "," + round(vdot(tgtVec(), ship:north:vector)) + "," + round(vdot(tgtVec(), east)) + "," + round(rcW[2], 1) + "," + round(ship:control:roll, 2) + "," + round(ship:control:pitch, 2) + "," + round(ship:control:yaw, 2) + "," + round(vang(ship:facing:vector, retro()), 1) + "," + txt to bbFile.
+    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + round(hStop) + "," + finTxt + "," + round(gasNow()) + "," + round(vdot(tgtVec(), ship:north:vector)) + "," + round(vdot(tgtVec(), east)) + "," + round(rcW[2], 1) + "," + round(ship:control:roll, 2) + "," + round(ship:control:pitch, 2) + "," + round(ship:control:yaw, 2) + "," + round(vang(ship:facing:vector, retro()), 1) + "," + round(vdot(bbEv, ship:north:vector)) + "," + round(vdot(bbEv, east)) + "," + txt to bbFile.
 }
 function evt {
   // event: to the display and to the black box
@@ -1084,6 +1086,11 @@ if go {
     dispPhase("BOOSTBACK BURN").
     ignite(burnEngs, 1).
     rcs off.
+    // The nozzles moved in small fast steps in the boostback (flight 21).
+    // A longer settling time makes the kOS steering gentler. The other
+    // burns keep the default of 2 s.
+    set steeringmanager:pitchts to BB_STEER_TS.
+    set steeringmanager:yawts to BB_STEER_TS.
     local tIgn is time:seconds.
     evt("Boostback ignition. Impact error " + round(ev:mag / 1000) + " km.").
     local err0 is ev.
@@ -1116,6 +1123,8 @@ if go {
       wait 0.
     }
     shutAll().
+    set steeringmanager:pitchts to 2.
+    set steeringmanager:yawts to 2.
     wait 0.5.
     evt("Boostback cut-off. Impact error " + round(landErr():mag / 1000, 1) + " km.").
   } else {
@@ -1185,6 +1194,7 @@ if go {
     // no thrust: the air pushes the stage away from the side where the top points
     fallUpdate().
     local ev3 is aeroErr().
+    set bbEv to ev3.
     local aoa3 is AERO_AOA * min(1, AERO_Q_REF / max(1, ship:q * constant:atmtokpa)).
     local k3 is clampN(ev3:mag / AERO_GAIN_DIST, 0, 1) * tan(aoa3).
     local tNow3 is time:seconds.
@@ -1409,6 +1419,7 @@ if go {
       // The stronger force gives the direction of the tilt. With three engines
       // the thrust is the stronger one below about 100 kPa; with the centre
       // engine, below about 25 kPa.
+      set bbEv to ev4.
       local qK is max(0.1, ship:q * constant:atmtokpa).
       local fT is engThrust().
       local fA is LAND_AERO_K * qK.
