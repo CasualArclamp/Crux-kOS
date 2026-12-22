@@ -27,7 +27,7 @@ burn and the burn at the apogee with no pilot input.
 | `crux_geo.ks` | Full GEO mission for the Crux launchers. It also releases the satellite. |
 | `apogee.ks` | Apogee burn for a satellite with its own motor. |
 | `stationkeep.ks` | Station keeping on a GEO satellite, with a slot box display. |
-| `f9_orbit.ks`, `f9_land.ks` | Falcon 9 flight with a booster landing at the launch site. |
+| `f9_orbit.ks`, `f9_land.ks` | Falcon 9 flight with a booster landing at the launch site or at a landing zone. |
 | `lib_display.ks` | Flight display in the kOS terminal. |
 | `lib_point.ks` | Attitude control with RCS for a stage that coasts. |
 | `lib_blackbox.ks` | Black box: one CSV line each second in `logs/`. |

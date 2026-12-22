@@ -3,9 +3,13 @@
 The scripts fly a two-stage rocket from the pad. Stage 1 comes back to the
 launch site and lands. They are made for the `Falcon9-PEKKA` craft.
 
-The booster landed on the third to the ninth flight. The best result is
-the ninth flight: 0.9 m/s, 171 m from the landing point. Refer to
-[Third flight](#third-flight) and to [Test status](STATUS.md).
+The booster did 21 flights. The best result is flight 20: 1.5 m/s, 14 m
+from the landing point. Flight 21 landed on the Landing Zone 1 model with a
+reserve of 14 %. Refer to the flight reports at the end of this document and
+to [Test status](STATUS.md).
+
+The stage 2 terminal asks for the landing zone before the countdown. Refer
+to [Landing zone](#landing-zone).
 
 ## Files
 
@@ -35,15 +39,15 @@ Each stage must have its own kOS processor. The PEKKA stages have one.
 | Step | Computer | What occurs |
 |---|---|---|
 | Ascent | Stage 2 | `launch.ks` flies the pitch program with the nine engines. |
-| Cut-off | Stage 2 | The engines stop when 17% of the stage 1 propellant remains (`RESERVE_PCT`). |
+| Cut-off | Stage 2 | The engines stop when 14% of the stage 1 propellant remains (`RESERVE_PCT`). |
 | Separation | Stage 2 | Stage 2 separates, does the ullage and starts its engine. |
 | Flip | Stage 1 | After 3 s, the booster turns to the launch site with RCS. |
 | Boostback burn | Stage 1 | Three engines burn until the impact point is at the landing point. |
-| Vessel change | Stage 1 | After 20 s, the booster becomes the active vessel. |
+| Vessel change | Stage 1 | 8 s after the separation, the booster becomes the active vessel. Action group 10 on: no change. |
 | Coast | Stage 1 | The grid fins come out. The booster turns one time to 40° above the horizon and waits. When the retrograde direction arrives at that attitude, the top follows it. |
 | Entry burn | Stage 1 | At 55 km, three engines burn until the speed is 600 m/s. |
 | Descent | Stage 1 | The booster steers with its angle of attack. |
-| Landing burn | Stage 1 | 1 then 3 then 1: the centre engine starts at minimum thrust, then three engines burn to 150 m/s, then the centre engine lands the stage. The legs come out at 400 m. |
+| Landing burn | Stage 1 | 1 then 3 then 1: the centre engine starts at minimum thrust, then three engines burn until the centre engine alone can stop the stage, then the centre engine lands it. The stage tilts to move the landing point (dogleg). The legs come out at 400 m. |
 | Touchdown | Stage 1 | The engine stops at the ground. |
 
 Stage 2 continues to a 200 km orbit with the same guidance as the other

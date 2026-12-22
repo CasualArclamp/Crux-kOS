@@ -19,7 +19,7 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | Fairing release at 95 km | Correct |
 | Stage 1 cut-off with a propellant reserve of 20% | Correct |
 | Fairing release for a fairing part with its own decoupler | Correct |
-| Falcon 9 booster landing | Ninth flight (reserve 17%): touchdown at 0.9 m/s, 171 m from the landing point, 7.4 t of usable propellant left |
+| Falcon 9 booster landing | Flight 20 (reserve 17%, at the pad): touchdown at 1.5 m/s, 14 m from the landing point, 7.9 t of usable propellant left. Flight 21 (reserve 14%, LZ-1): soft touchdown, 81 m from the point, 2.9 t left |
 
 ## Not flown
 
@@ -41,7 +41,7 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | Warp when the stage is still | The first limit was too strict. The new limit is not flown. |
 | Stage computer off after the release | New. |
 | Four boosters | Two boosters use the same logic. |
-| Falcon 9 booster landing accuracy | Ninth flight: pitch and yaw oscillated above 70 kPa. The gain correction is not flown. Refer to [Falcon 9 booster landing](F9-LANDING.md). |
+| Falcon 9 booster landing accuracy | Flight 21: the stage moved 70 m across the track in the landing burn. The cause is not known. The gentler boostback steering is not flown. Refer to [Falcon 9 booster landing](F9-LANDING.md). |
 | Steeper ascent with a stage 1 reserve | New. |
 
 ## Known limits
