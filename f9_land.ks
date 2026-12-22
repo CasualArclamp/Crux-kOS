@@ -118,6 +118,10 @@ local vacOk is false.
 local bnd is 0.
 local go is true.
 local mjOn is false.
+local rollSaved is false.
+local rollKp is 1.
+local rollKi is 0.1.
+local rollKd is 0.
 local mjHdg is -999.
 local mjPit is -999.
 local dragA is 0.
@@ -312,14 +316,30 @@ function pickEngines {
 function rollCtl {
   // One engine on the centre line has no roll authority. The kOS steering
   // then moves the gimbal for roll with no effect. "false" stops the roll
-  // commands of the kOS steering; "true" gives the default values back.
+  // commands of the kOS steering; "true" gives the first values back.
+  // Flight 18: a large torque factor was not sufficient. The roll rate stayed
+  // at 1 deg/s, and the integral part of the roll controller grew with time.
+  // Thus the three gains of the roll controller go to zero.
   parameter rollOn.
+  if not rollSaved {
+    set rollSaved to true.
+    set rollKp to steeringmanager:rollpid:kp.
+    set rollKi to steeringmanager:rollpid:ki.
+    set rollKd to steeringmanager:rollpid:kd.
+  }
   if rollOn {
     set steeringmanager:rollcontrolanglerange to 5.
     set steeringmanager:rolltorquefactor to 1.
+    set steeringmanager:rollpid:kp to rollKp.
+    set steeringmanager:rollpid:ki to rollKi.
+    set steeringmanager:rollpid:kd to rollKd.
   } else {
     set steeringmanager:rollcontrolanglerange to 0.
     set steeringmanager:rolltorquefactor to 1000.
+    set steeringmanager:rollpid:kp to 0.
+    set steeringmanager:rollpid:ki to 0.
+    set steeringmanager:rollpid:kd to 0.
+    steeringmanager:rollpid:reset().
   }
 }
 function shutAll {

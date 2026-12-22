@@ -706,3 +706,16 @@ The dogleg corrects about 100 m. It is strong only below 10 kPa, in the last 900
 
 The black box has three new columns: `ctl_pitch`, `ctl_yaw` and `aoa`. These changes are not flown.
 
+## Flight 18: 101 m from the point
+
+The booster landed at 1.8 m/s with 8.3 t of propellant, 35 m west and 98 m south of the point. It then slid off the edge of the pad structure.
+
+| Step | Data |
+|---|---|
+| Error at the landing burn start | 89 m (flight 17: 727 m) |
+| Angle of attack above 60 kPa | About 1 deg. The integral term held the command. |
+| Cross-track error | It grew from 35 m to 147 m between 306 s and 322 s. A pointing error of 4 deg at 112 kPa gave 10 m/s to the south. |
+| Dogleg | 15 deg of tilt from 900 m. It moved the landing point about 50 m. |
+
+The roll rate in the boostback on one engine was 1 deg/s, and the gimbal moved for roll. A large torque factor did not stop the roll controller of kOS: its integral part grew. `rollCtl(false)` now sets the three gains of the roll controller to zero. Not flown.
+
