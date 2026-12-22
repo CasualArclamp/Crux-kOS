@@ -71,8 +71,8 @@ local FIN_ROLL_MAX is 0.1.        // largest roll command to the fins
 local AERO_AOA is 10.             // deg: largest angle of attack in the descent
 local AERO_Q_REF is 30.           // kPa: above this, the angle of attack decreases as 1/q (same side force)
 local AERO_SMOOTH is 1.5.         // s: time constant of the steering offset in the descent
-local LAND_GAIN_DIST is 150.      // m: error that gives the largest angle in the landing burn above LAND_AERO_Q
-local AERO_GAIN_DIST is 500.     // m: error that gives the largest angle of attack
+local LAND_GAIN_DIST is 80.       // m: error that gives the largest angle in the landing burn above LAND_AERO_Q
+local AERO_GAIN_DIST is 150.     // m: error that gives the largest angle of attack (flight 22: with 500 m, an error of 80 m stayed for 14 s)
 local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_ENGINES is 3.          // engines at the start of the landing burn: 3, or 1 for a burn on the centre engine only
 local LAND_SWITCH_SPEED is 150.   // m/s: below this speed the side engines stop and the centre engine lands the stage
@@ -88,12 +88,12 @@ local AERO_INT is 0.3.            // 1/s: integral gain of the pointing in the d
 local LAND_3_FRAC is 1.           // thrust fraction of the three-engine part
 local LAND_LEAD is 3.0.           // s: time from the ignition command to thrust (measured: 2.9 s)
 local LAND_IGN_EST is 8500.       // m: estimated height of the centre engine ignition, for the prediction of the fall (flight 16: 8.8 km)
-local LAND_REACH_K is 0.8.        // horizontal travel in the landing burn, against a straight line (flight 16: 0.79)
+local LAND_REACH_K is 0.77.       // horizontal travel in the landing burn, against a straight line (flight 16: 0.79)
 local AERO_INT_TAU is 1.          // s: the integral term of the pointing decays with this time while it pushes against the error
 local LAND_MAX_ALT is 25000.      // m above the landing point: no landing burn above this
 local LAND_STOP_H is 30.          // m: ignition when the predicted stop height is below this
 local LAND_AERO_Q is 25.           // kPa: above this the air is stronger than the tilted thrust in the landing burn
-local LAND_DOG_TILT is 15.        // deg: largest tilt from retrograde in the landing burn (dogleg)
+local LAND_DOG_TILT is 18.        // deg: largest tilt from retrograde in the landing burn (dogleg)
 local LAND_AOA_Q is 150.          // kPa x deg: the tilt is not more than this divided by the dynamic pressure
 local LAND_AERO_K is 25.          // kN of side force from the air for each radian of tilt and each kPa (flights 16 and 17)
 local LEG_ALT is 400.             // m above the ground: landing legs out
@@ -120,6 +120,7 @@ local vacOk is false.
 local bnd is 0.
 local go is true.
 local mjOn is false.
+local ignEst is LAND_IGN_EST.     // m: estimated ignition height; the descent corrects it from the stop simulation
 local bbEv is V(0, 0, 0).         // steering error of the descent and the landing burn, for the black box
 local rollSaved is false.
 local rollKp is 1.
@@ -635,7 +636,7 @@ function fallUpdate {
   local tCtr is 99999.
   if land1 { set tCtr to 0. }
   local planCtr is LAND_CENTRE_FIRST and landN > 1 and not land1 and LAND_1_Q < 500.
-  until hS <= LAND_IGN_EST or nF > 150 or vDn <= 1 {
+  until hS <= ignEst or nF > 150 or vDn <= 1 {
     local dtF is 0.5.
     if hS > 12000 { set dtF to 1. }
     local sS is max(1, sqrt(vDn * vDn + vHz * vHz)).
@@ -1234,6 +1235,10 @@ if go {
         local leadA is LAND_LEAD.
         if LAND_CENTRE_FIRST and landN > 1 { set leadA to LAND_LEAD + LAND_1_LEAD. }
         set hStop to landStopHeight(LAND_PLAN, leadA).
+        // Ignition height. Flights 19 to 22: it is the height now, minus 1.6
+        // times the stop height. With a reserve of 14 % the ignition is at
+        // 5 km, not at 8.5 km, and the fixed value gave an error of 60 m.
+        if hStop < 20000 and hStop > 0 { set ignEst to clampN(ship:altitude - tgtAlt - 1.6 * hStop, 1500, 14000). }
         local hDrop is 0.
         if tChk - tPrev < 1.5 and hPrev < 50000 { set hDrop to clampN(hPrev - hStop, 0, 800). }
         if hStop - hDrop < LAND_STOP_H {

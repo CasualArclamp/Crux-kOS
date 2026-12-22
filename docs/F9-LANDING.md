@@ -760,3 +760,15 @@ The cause of the cross-track movement in the landing burn is not known. The blac
 
 The nozzles moved in small fast steps in the boostback. A settling time of 5 s for the kOS steering in the boostback (`BB_STEER_TS`) made the stage overshoot on flight 22. The value is 2 s again, the default.
 
+## Flight 22: LZ-1 again, 91 m from the point
+
+The booster landed on the edge of the pad model, 70 m north and 63 m west of the point, with 3.4 t of propellant. The black box recorded the steering error for the first time.
+
+| Fault | Data | Correction (not flown) |
+|---|---|---|
+| A predicted error of 80 m stayed from 317 s to the ignition | The angle of attack was 0.5 deg: the gain used 500 m for the full angle | `AERO_GAIN_DIST` 500 to 150 |
+| The prediction changed by 60 m at the ignition | The descent used an ignition height of 8.5 km. The ignition was at 5.2 km, because the stage is lighter with a reserve of 14 %. | The ignition height comes from the stop simulation |
+| The dogleg removed 44 m of 138 m | The tilt was 14 deg only below 600 m | `LAND_GAIN_DIST` 150 to 80, `LAND_DOG_TILT` 15 to 18 |
+
+The prediction in the landing burn was correct: it gave 104 m north and 90 m west, and the dogleg then removed a part of it.
+
