@@ -758,5 +758,5 @@ The booster landed on the edge of the LZ-1 pad, 81 m from the point, with 2.9 t 
 
 The cause of the cross-track movement in the landing burn is not known. The black box now records the steering error (`pred_north`, `pred_east`).
 
-The nozzles moved in small fast steps in the boostback. The settling time of the kOS steering in the boostback is now 5 s (`BB_STEER_TS`). Not flown.
+The nozzles moved in small fast steps in the boostback. A settling time of 5 s for the kOS steering in the boostback (`BB_STEER_TS`) made the stage overshoot on flight 22. The value is 2 s again, the default.
 

@@ -59,7 +59,7 @@ local BLACK_BOX is true.           // record the flight in 0:/logs/f9_booster_<t
 local BB_PERIOD is 0.5.           // s: time between two records
 local RESIDUAL_T is 6.            // t: propellant that the engines cannot use, with the nitrogen
 local ENTRY_TILT is 6.            // deg: largest steering angle in the entry burn
-local BB_STEER_TS is 5.           // s: settling time of the kOS steering in the boostback (default 2)
+local BB_STEER_TS is 2.           // s: settling time of the kOS steering in the boostback (default 2). Flight 22: with 5 s the stage overshot.
 local FIN_Q_ON is 3.              // kPa: above this dynamic pressure the grid fins steer and the RCS is off
 local FIN_Q_OFF is 1.5.           // kPa: below this the RCS steers again
 local FIN_GAIN is 0.6.
