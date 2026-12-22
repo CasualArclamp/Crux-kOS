@@ -797,3 +797,13 @@ The booster landed 154 m west and 39 m north of the point, off the pad model, wi
 
 The cause is the gain of flight 22 (`AERO_GAIN_DIST` 150) with a stage that follows the command 9 deg to 11 deg late. Corrections, not flown: `AERO_GAIN_DIST` 300, and the command uses the error that the prediction will have in 3 s (`AERO_LEAD`).
 
+## Flight 25: LZ-1, 30 m from the point
+
+The booster landed at 0.4 m/s on the centre circle of the LZ-1 pad model, 29 m west and 9 m south of the point, with 2.9 t of propellant. This flight had the lead term and the lower gain.
+
+| Item | Flight 24 | Flight 25 |
+|---|---|---|
+| Largest predicted error in the descent | 173 m, with growth | 59 m, no growth |
+| Error at the landing burn start | 194 m | 89 m |
+| Distance from the point | 153 m | 30 m |
+

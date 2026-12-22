@@ -19,7 +19,7 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | Fairing release at 95 km | Correct |
 | Stage 1 cut-off with a propellant reserve of 20% | Correct |
 | Fairing release for a fairing part with its own decoupler | Correct |
-| Falcon 9 booster landing | Flight 20 (reserve 17%, at the pad): touchdown at 1.5 m/s, 14 m from the landing point, 7.9 t of usable propellant left. Flight 21 (reserve 14%, LZ-1): soft touchdown, 81 m from the point, 2.9 t left |
+| Falcon 9 booster landing | Flight 20 (reserve 17%, at the pad): touchdown at 1.5 m/s, 14 m from the landing point, 7.9 t of usable propellant left. Flight 25 (reserve 14%, LZ-1): touchdown at 0.4 m/s, 30 m from the point, 2.9 t left |
 
 ## Not flown
 
