@@ -656,6 +656,12 @@ Changes, not flown:
 | `LZ-40` | The landing zone at SLC-40: 28.5598 N, 80.5765 W (approximate) |
 | `CUSTOM` | `LAND_LAT` and `LAND_LNG` |
 
+`f9_orbit.ks` asks for the zone on the launch pad. Push `1` to `4`. With
+`Enter` or no answer in 20 s, it uses the default (`ZONE_DEFAULT` in
+`f9_orbit.ks`). The answer goes to the booster computer in the file
+`f9_zone.json` on the archive. With no such file, the booster uses
+`LAND_ZONE`.
+
 The terrain of the game is not the real Cape. If the zone is in the water
 or more than 60 km from the pad, the script reports it and uses `PAD`.
 The launch pad of the game is at 28.549 N, 80.656 W, thus LZ-1 is about

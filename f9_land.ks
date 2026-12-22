@@ -235,6 +235,13 @@ function pickTarget {
     set padLat to pj["lat"].
     set padLng to pj["lng"].
   }
+  // f9_orbit.ks asks for the zone on the pad and writes the answer to the archive
+  local zoneWant is LAND_ZONE.
+  local zoneFile is "0:/f9_zone.json".
+  if homeconnection:isconnected and exists(zoneFile) {
+    local zj is readjson(zoneFile).
+    if zj:haskey("zone") and zj:haskey("ut") and abs(time:seconds - zj["ut"]) < 3600 { set zoneWant to zj["zone"]. }
+  }
   local k is 180 / (constant:pi * body:radius).
   local padTgt is latlng(padLat + LAND_NORTH * k, padLng + LAND_EAST * k / max(0.01, cos(padLat))).
   set tgt to padTgt.
@@ -244,16 +251,16 @@ function pickTarget {
     "LZ-2", latlng(28.4879, -80.5429),
     "LZ-40", latlng(28.5598, -80.5765),
     "CUSTOM", latlng(LAND_LAT, LAND_LNG)).
-  if zones:haskey(LAND_ZONE) {
-    local zt is zones[LAND_ZONE].
+  if zones:haskey(zoneWant) {
+    local zt is zones[zoneWant].
     // the zone must be on land and near the pad: the terrain of the game is not the real Cape
     if zt:terrainheight < 1 {
-      set zoneNote to LAND_ZONE + " is in the water in this game. The landing point is at the pad.".
+      set zoneNote to zoneWant + " is in the water in this game. The landing point is at the pad.".
     } else if (zt:position - padTgt:position):mag > 60000 {
-      set zoneNote to LAND_ZONE + " is more than 60 km from the pad. The landing point is at the pad.".
+      set zoneNote to zoneWant + " is more than 60 km from the pad. The landing point is at the pad.".
     } else {
       set tgt to zt.
-      set zoneName to LAND_ZONE.
+      set zoneName to zoneWant.
     }
   }
   local tl is list().
