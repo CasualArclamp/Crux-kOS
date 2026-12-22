@@ -11,7 +11,7 @@
 
 // ---------------- settings that you can change ----------------
 local PARK_KM is 200.        // km: altitude of the parking orbit
-local RESERVE_PCT is 17.     // %: stage 1 propellant that stays for the landing
+local RESERVE_PCT is 14.     // %: stage 1 propellant that stays for the landing (17 % left 7 to 9 t on flights 15 to 20)
 local FAIRING_KM is 110.     // km: fairing release altitude
 local G_MAX is 4.5.          // g: acceleration limit
 local ZONE_DEFAULT is 1.     // landing zone with no answer: 1 PAD, 2 LZ-1, 3 LZ-2, 4 LZ-40
