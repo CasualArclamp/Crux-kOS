@@ -32,7 +32,7 @@ local LAND_LNG is -80.5444.       // deg east, for CUSTOM
 local LAND_NORTH is 0.            // m: landing point, north of the pad
 local LAND_EAST is -100.           // m: landing point, east of the pad
 local LAND_VESSEL is "LZ-1".      // a landed vessel with this name is the landing point
-local FOCUS_DELAY is 20.          // s after the separation: the booster becomes the active vessel
+local FOCUS_DELAY is 8.           // s after the separation: the booster becomes the active vessel (action group 10 on: no change)
 local FLIP_WAIT is 3.             // s after the separation: start of the flip
 // Smart A.S.S. steering needs MechJeb 2.16.0.0 Dev 2128 for the addon kOS.MechJeb2.Addon 0.0.5.
 // With an older MechJeb the addon stops the script with "Unsupported MechJeb API".
