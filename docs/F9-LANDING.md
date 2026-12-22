@@ -624,3 +624,40 @@ Correction, not flown: the side engines now stop when the centre engine
 alone, at 80 % thrust, stops the stage at the ground (`LAND_ONE_H`). The
 fixed switch speed is not used. Below 60 m/s the side engines always stop.
 
+## Flight 15: tuned 1 then 3 then 1
+
+The booster landed at 1.7 m/s with 8.9 t of propellant, 2.1 t more than
+flight 14. It landed 210 m short of the point.
+
+| Step | Data |
+|---|---|
+| Centre engine on | 15.3 km, 769 m/s. It burned 21 s alone at minimum thrust. |
+| Side engines on | 3.5 km, 374 m/s, 58 kPa |
+| Side engines off | 216 m/s at 2.2 km. Centre engine at 75 % to the ground. |
+
+Cause of the 210 m: the prediction of the fall did not have the thrust of
+the centre engine. In 21 s that thrust took 75 m/s from the horizontal speed.
+
+Changes, not flown:
+
+- The centre engine starts 5 s before the side engines (`LAND_1_LEAD`), not at a dynamic pressure limit. `LAND_1_Q` 60 gives the old rule back.
+- With the old rule, the prediction of the fall has the thrust of the centre engine.
+- With one engine on, the kOS steering gets no roll commands: one engine on the centre line has no roll authority.
+
+## Landing zone
+
+`LAND_ZONE` at the top of `f9_land.ks` sets the landing point.
+
+| Value | Landing point |
+|---|---|
+| `PAD` | `LAND_NORTH` and `LAND_EAST` from the launch pad (default) |
+| `LZ-1` | Landing Zone 1, Cape Canaveral: 28.4858 N, 80.5444 W |
+| `LZ-2` | Landing Zone 2: 28.4879 N, 80.5429 W (approximate) |
+| `LZ-40` | The landing zone at SLC-40: 28.5598 N, 80.5765 W (approximate) |
+| `CUSTOM` | `LAND_LAT` and `LAND_LNG` |
+
+The terrain of the game is not the real Cape. If the zone is in the water
+or more than 60 km from the pad, the script reports it and uses `PAD`.
+The launch pad of the game is at 28.549 N, 80.656 W, thus LZ-1 is about
+13 km to the south-east. A landing at a zone is not flown.
+

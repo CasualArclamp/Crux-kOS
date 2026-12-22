@@ -22,6 +22,13 @@
 parameter takeFocus is 1.
 
 // ---------------- settings that you can change ----------------
+local LAND_ZONE is "PAD".         // landing zone: "PAD", "LZ-1", "LZ-2", "LZ-40" or "CUSTOM"
+                                  //   PAD:    LAND_NORTH and LAND_EAST from the launch pad
+                                  //   LZ-1, LZ-2: Landing Zones 1 and 2 at Cape Canaveral (real coordinates)
+                                  //   LZ-40:  the landing zone at SLC-40 (approximate coordinates)
+                                  //   CUSTOM: LAND_LAT and LAND_LNG
+local LAND_LAT is 28.4858.        // deg north, for CUSTOM
+local LAND_LNG is -80.5444.       // deg east, for CUSTOM
 local LAND_NORTH is 0.            // m: landing point, north of the pad
 local LAND_EAST is -100.           // m: landing point, east of the pad
 local LAND_VESSEL is "LZ-1".      // a landed vessel with this name is the landing point
@@ -68,8 +75,10 @@ local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_ENGINES is 3.          // engines at the start of the landing burn: 3, or 1 for a burn on the centre engine only
 local LAND_SWITCH_SPEED is 150.   // m/s: below this speed the side engines stop and the centre engine lands the stage
 local LAND_CENTRE_FIRST is true.  // true: 1 then 3 then 1. The centre engine starts first, at minimum thrust.
-local LAND_1_Q is 60.             // kPa: the centre engine starts when the dynamic pressure is above this.
-                                  // An ignition is less reliable at high dynamic pressure (TestFlight).
+local LAND_1_LEAD is 5.           // s: the centre engine starts this long before the side engines.
+                                  // Flight 15 used a dynamic pressure limit: the centre engine burned 21 s alone.
+local LAND_1_Q is 999.            // kPa: if below 500, the centre engine also starts when the dynamic pressure
+                                  // is above this. 60 gives a more reliable ignition (TestFlight) and a long burn.
 local LAND_Q_REF is 20.           // kPa: as AERO_Q_REF, for the steering in the landing burn
 local LAND_ONE_H is 20.           // m: the side engines stop when the centre engine alone, at LAND_PLAN, stops the stage above this height
 local LAND_3_PLAN is 0.7.         // thrust fraction that the ignition plan uses for the three-engine part.
@@ -124,6 +133,8 @@ local fallOk is false.
 local fallT is 0.
 local land3Sim is LAND_3_PLAN.   // thrust fraction of the three-engine part in the simulation
 local land1 is false.           // true: only the centre engine burns, before the three-engine part
+local zoneName is "PAD".
+local zoneNote is "".
 local landN is 1.               // engines in the first part of the simulated landing burn
 local rcPrevT is 0.
 local rcF is V(0, 0, 0).
@@ -223,7 +234,26 @@ function pickTarget {
     set padLng to pj["lng"].
   }
   local k is 180 / (constant:pi * body:radius).
-  set tgt to latlng(padLat + LAND_NORTH * k, padLng + LAND_EAST * k / max(0.01, cos(padLat))).
+  local padTgt is latlng(padLat + LAND_NORTH * k, padLng + LAND_EAST * k / max(0.01, cos(padLat))).
+  set tgt to padTgt.
+  set zoneName to "PAD".
+  local zones is lexicon(
+    "LZ-1", latlng(28.4858, -80.5444),
+    "LZ-2", latlng(28.4879, -80.5429),
+    "LZ-40", latlng(28.5598, -80.5765),
+    "CUSTOM", latlng(LAND_LAT, LAND_LNG)).
+  if zones:haskey(LAND_ZONE) {
+    local zt is zones[LAND_ZONE].
+    // the zone must be on land and near the pad: the terrain of the game is not the real Cape
+    if zt:terrainheight < 1 {
+      set zoneNote to LAND_ZONE + " is in the water in this game. The landing point is at the pad.".
+    } else if (zt:position - padTgt:position):mag > 60000 {
+      set zoneNote to LAND_ZONE + " is more than 60 km from the pad. The landing point is at the pad.".
+    } else {
+      set tgt to zt.
+      set zoneName to LAND_ZONE.
+    }
+  }
   local tl is list().
   list targets in tl.
   for x in tl {
@@ -267,6 +297,19 @@ function pickEngines {
   if fVac > 100 {
     set ENGINE_VAC_KN to fVac.
     evt("Engine: " + round(fVac, 1) + " kN in vacuum, minimum " + round(ctrEng:minthrottle * 100) + " %.").
+  }
+}
+function rollCtl {
+  // One engine on the centre line has no roll authority. The kOS steering
+  // then moves the gimbal for roll with no effect. "false" stops the roll
+  // commands of the kOS steering; "true" gives the default values back.
+  parameter rollOn.
+  if rollOn {
+    set steeringmanager:rollcontrolanglerange to 5.
+    set steeringmanager:rolltorquefactor to 1.
+  } else {
+    set steeringmanager:rollcontrolanglerange to 0.
+    set steeringmanager:rolltorquefactor to 1000.
   }
 }
 function shutAll {
@@ -551,12 +594,25 @@ function fallUpdate {
   }
   local reachF is 0.
   local nF is 0.
+  // 1 then 3 then 1: the centre engine burns at minimum thrust from the
+  // moment that the dynamic pressure is above LAND_1_Q. Flight 15 landed
+  // 210 m short, because the prediction did not have this thrust.
+  local aCtr is ctrEng:minthrottle * ENGINE_VAC_KN * 0.93 / ship:mass.
+  local tSimF is 0.
+  local tCtr is 99999.
+  if land1 { set tCtr to 0. }
+  local planCtr is LAND_CENTRE_FIRST and landN > 1 and not land1 and LAND_1_Q < 500.
   until hS <= LAND_IGN_EST or nF > 150 or vDn <= 1 {
     local dtF is 0.5.
     if hS > 12000 { set dtF to 1. }
     local sS is max(1, sqrt(vDn * vDn + vHz * vHz)).
     local altS is hS + tgtAlt.
-    local aD is kD * body:atm:altitudepressure(altS) * sS * sS * fallMach(sS / sonic(altS)).
+    local pS is body:atm:altitudepressure(altS).
+    local machS is sS / sonic(altS).
+    local aD is kD * pS * sS * sS * fallMach(machS).
+    if planCtr and tCtr > 99000 and 0.7 * pS * 101.325 * machS * machS > LAND_1_Q { set tCtr to tSimF + LAND_LEAD. }
+    if tSimF >= tCtr { set aD to aD + aCtr. }
+    set tSimF to tSimF + dtF.
     local vHzNew is max(0, vHz - aD * vHz / sS * dtF).
     local vDnNew is vDn + (9.81 - aD * vDn / sS) * dtF.
     set reachF to reachF + (vHz + vHzNew) / 2 * dtF.
@@ -919,7 +975,8 @@ if go and stackAttached() {
   clearscreen.
   print "=== Booster landing computer ===".
   print "I wait for the stage separation.".
-  print "Landing point: " + LAND_NORTH + " m north, " + LAND_EAST + " m east of the pad.".
+  print "Landing zone setting: " + LAND_ZONE + ".".
+  print "PAD is " + LAND_NORTH + " m north, " + LAND_EAST + " m east of the pad.".
   print "A landed vessel with the name " + LAND_VESSEL + " replaces that point.".
   print "Action group 10 on: the booster does not become".
   print "the active vessel.".
@@ -945,7 +1002,8 @@ if go {
   landInit().
   bbStart().
   dispPhase("FLIP").
-  evt("Separation. Landing point at " + round(horiz(tgtVec()):mag / 1000) + " km.").
+  evt("Separation. Landing zone " + zoneName + " at " + round(horiz(tgtVec()):mag / 1000) + " km.").
+  if zoneNote:length > 0 { evt("WARNING: " + zoneNote). }
   if vdot(ship:facing:vector, ctrEng:position - core:part:position) > 0 {
     evt("WARNING: the control point looks at the engines.").
   }
@@ -986,6 +1044,7 @@ if go {
     }
     if not mjTry() {
       pointStop().
+      rollCtl(true).
       lock steering to lookdirup(steerVec, ship:facing:topvector).
     }
     dispPhase("BOOSTBACK BURN").
@@ -1005,6 +1064,7 @@ if go {
         set fine to true.
         for e in sideEngs { e:shutdown(). }
         set thr to lever(0).
+        rollCtl(false).
         evt("Boostback: one engine at minimum thrust.").
       }
       if em < BB_DONE or vdot(ev, err0) < 0 or (fine and em > minErr + 200) { break. }
@@ -1049,6 +1109,7 @@ if go {
     set steerVec to retro().
     if not mjTry() {
       pointStop().
+      rollCtl(true).
       lock steering to lookdirup(steerVec, ship:facing:topvector).
     }
     ignite(burnEngs, 1).
@@ -1118,13 +1179,18 @@ if go {
         local hPrev is hStop.
         local tPrev is tChk.
         set tChk to time:seconds.
-        set hStop to landStopHeight(LAND_PLAN, LAND_LEAD).
+        local leadA is LAND_LEAD.
+        if LAND_CENTRE_FIRST and landN > 1 { set leadA to LAND_LEAD + LAND_1_LEAD. }
+        set hStop to landStopHeight(LAND_PLAN, leadA).
         local hDrop is 0.
         if tChk - tPrev < 1.5 and hPrev < 50000 { set hDrop to clampN(hPrev - hStop, 0, 800). }
-        if hStop - hDrop < LAND_STOP_H { break. }
+        if hStop - hDrop < LAND_STOP_H {
+          if LAND_CENTRE_FIRST and landN > 1 { set land1 to true. }
+          break.
+        }
       }
     }
-    if LAND_CENTRE_FIRST and landN > 1 and ship:q * constant:atmtokpa > LAND_1_Q
+    if LAND_CENTRE_FIRST and landN > 1 and LAND_1_Q < 500 and ship:q * constant:atmtokpa > LAND_1_Q
        and ship:altitude - tgtAlt < LAND_MAX_ALT and -ship:verticalspeed > 5 {
       set land1 to true.
       break.
@@ -1137,10 +1203,11 @@ if go {
 
   // ---------------- landing burn ----------------
   dispPhase("LANDING BURN").
-  set fallOk to false.
+  if not land1 { set fallOk to false. }
   evt("Landing burn " + round(bnd:bottomaltradar) + " m " + round(ship:velocity:surface:mag) + " m/s err " + round(aeroErr():mag) + " m.").
   if not mjTry() {
     pointStop().
+    rollCtl(not (land1 or landN = 1)).
     lock steering to lookdirup(steerVec, ship:facing:topvector).
   }
   if land1 {
@@ -1196,6 +1263,8 @@ if go {
         set tL3 to time:seconds.
         set thr to lever(LAND_3_FRAC).
         for e in sideEngs { e:activate(). }
+        set fallOk to false.
+        rollCtl(true).
         evt("Side engines on at " + round(hNow) + " m; " + round(spd) + " m/s; " + round(ship:q * constant:atmtokpa) + " kPa.").
       }
     } else if landN > 1 and hNow > 80 and vd > 25 and time:seconds - tL3 > LAND_LEAD + 0.7 {
@@ -1246,6 +1315,7 @@ if go {
           for e in sideEngs { if e:ignition { e:shutdown(). } }
         }
         set thr to lever(fPlan).
+        if ctrEng:thrust > 1 { rollCtl(false). }
         evt("Side engines off at " + round(spd) + " m/s; " + round(hNow) + " m. Centre engine at " + round(fPlan * 100) + " %.").
       }
     }
@@ -1266,6 +1336,11 @@ if go {
       // Tilt the thrust to move the landing point. The simulation gives the
       // horizontal travel. A straight line was wrong by 1.7 km on the third flight.
       local ev4 is horiz(tgtVec()) - unit(horiz(vs)) * simReach.
+      // centre engine only: the fall simulation with its thrust gives the landing point
+      if land1 {
+        fallUpdate().
+        set ev4 to aeroErr().
+      }
       // A tilted stage gets two side forces: the thrust pushes to the side of the
       // top, and the air pushes to the opposite side. At high dynamic pressure
       // the air is the stronger one (fourth flight: the tilt to the target made
