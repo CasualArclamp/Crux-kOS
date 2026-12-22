@@ -1470,4 +1470,7 @@ if go {
   evt("Status: " + ship:status + ". Propellant " + round(propT(), 1) + " t.").
   set landT to 0.
   landDraw(horiz(tgtVec())).
+  // A key that stays in the input buffer gives a syntax error ("EOF") in
+  // the terminal after the script ends (flight 19).
+  terminal:input:clear().
 }
