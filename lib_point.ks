@@ -78,9 +78,9 @@ function pointTraceDump {
   log "t,dt,total,rate_pitch,rate_yaw,rate_roll,cmd_pitch,cmd_yaw,cmd_roll,spin,sas_seen" to fileName.
   local buf is "".
   local cnt is 0.
-  for ln in ptTrace {
+  for trLine in ptTrace {
     if cnt > 0 { set buf to buf + char(10). }
-    set buf to buf + ln.
+    set buf to buf + trLine.
     set cnt to cnt + 1.
     if cnt >= 40 {
       log buf to fileName.

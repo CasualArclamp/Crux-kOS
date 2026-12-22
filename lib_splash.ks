@@ -40,7 +40,7 @@ function cruxSplash {
     "\___//_/ |_| \____/  /_/ \_\    \____//_____/").
   local scan is " _ _ __ ___ _  __ _ ___ __ _ _  ___ _ __ _ ___".
   local tagBad is "    C_R U X-  O S   //   CR_UX -O S   // CRUX".
-  local tagGood is "    C R U X - O S   //   FLIGHT WARE   // v1.1".
+  local tagGood is "    C R U X - O S   //   FLIGHT WARE   // v1.2".
   local top is 3.
 
   // glitch frames: the noise decreases to zero
