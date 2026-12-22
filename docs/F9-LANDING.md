@@ -772,3 +772,15 @@ The booster landed on the edge of the pad model, 70 m north and 63 m west of the
 
 The prediction in the landing burn was correct: it gave 104 m north and 90 m west, and the dogleg then removed a part of it.
 
+## Flight 23: LZ-1, 68 m from the point
+
+The booster landed on the pad model, 54 m north and 22 m west of the point, with 3.3 t of propellant. A picture of the pad shows the same offset from the centre of the pad. Thus the landing point is at the centre of the LZ-1 model.
+
+| Fault | Data | Correction (not flown) |
+|---|---|---|
+| After the entry burn the stage was 830 m short | The entry burn decreases the horizontal speed. The simple estimate for the boostback and the entry burn gave a reach that was 6 to 12 % too long (flights 20 to 23). | `AERO_REACH_GAIN` 1.06 to 0.94 |
+| The correction of 830 m went 300 m too far | The stage followed the command 17 deg late at 54 kPa | A smaller first error, from the line above |
+| The stage moved 100 m north from the ignition command | The descent had the error at 40 m. The fin controller then used an integral term that did not change, for 5 s at 60 kPa. | The term follows the error in this phase |
+
+The dogleg tilted 21 deg and removed about 60 m.
+

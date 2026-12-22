@@ -53,7 +53,7 @@ local ENTRY_ALT is 55000.         // m: start of the entry burn
 local ENTRY_END_SPEED is 600.     // m/s: end of the entry burn
 local ENTRY_MAX_TIME is 25.       // s: longest entry burn
 local ENTRY_MIN_PROP is 6.        // t: entry burn cut-off at this propellant mass
-local AERO_REACH_GAIN is 1.06.    // the fall goes this much farther than the simple estimate (fifth flight)
+local AERO_REACH_GAIN is 0.94.    // reach of the fall against the simple estimate. Flights 20 to 23: with 1.06 the stage was 0.6 to 1 km short after the entry burn.
 local AERO_TAU_SPEED is 750.      // m/s: lowest speed in the path-turn estimate of the descent
 local BLACK_BOX is true.           // record the flight in 0:/logs/f9_booster_<time>.csv
 local BB_PERIOD is 0.5.           // s: time between two records
@@ -1463,8 +1463,19 @@ if go {
     set tdSpeed to vd.
     if ship:status = "LANDED" or ship:status = "SPLASHED" or hNow < 0.4 { break. }
     if time:seconds - tL > 5 and vd < -0.5 and hNow < 6 { break. }
-    // the fin controller keeps the integral term of the descent
-    if ownSteer { set steerVec to (steerVec + aeroInt):normalized. }
+    // The fin controller keeps the integral term of the descent. Flights 21
+    // to 23: a term that did not change pushed the stage 100 m across the
+    // track in 5 s. Thus the term follows the error, as in the descent.
+    if ownSteer {
+      local tNowI is time:seconds.
+      local dtI2 is min(0.5, tNowI - aeroIntT).
+      local eI2 is steerVec - ship:facing:vector.
+      if vdot(aeroInt, eI2) < 0 { set aeroInt to aeroInt * max(0, 1 - dtI2 / AERO_INT_TAU). }
+      set aeroInt to aeroInt + eI2 * AERO_INT * dtI2.
+      if aeroInt:mag > 0.2 { set aeroInt to aeroInt:normalized * 0.2. }
+      set aeroIntT to tNowI.
+      set steerVec to (steerVec + aeroInt):normalized.
+    }
     steerTick(not ownSteer).
     showErr(horiz(tgtVec())).
     wait 0.
