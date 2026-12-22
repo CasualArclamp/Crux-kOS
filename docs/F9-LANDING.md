@@ -784,3 +784,16 @@ The booster landed on the pad model, 54 m north and 22 m west of the point, with
 
 The dogleg tilted 21 deg and removed about 60 m.
 
+## Flight 24: LZ-1, 153 m from the point
+
+The booster landed 154 m west and 39 m north of the point, off the pad model, with 3.1 t of propellant.
+
+| Item | Data |
+|---|---|
+| Error after the entry burn | 6 m to 27 m (flight 23: 830 m). The shorter reach estimate is correct. |
+| Movement across the track at the ignition | Below 30 m. The integral term that follows the error is correct. |
+| Predicted error in the descent | It oscillated and grew: 0, +78, -124 and +173 m. The period was 20 s. |
+| Dogleg | 22 deg of tilt. It removed about 30 m. |
+
+The cause is the gain of flight 22 (`AERO_GAIN_DIST` 150) with a stage that follows the command 9 deg to 11 deg late. Corrections, not flown: `AERO_GAIN_DIST` 300, and the command uses the error that the prediction will have in 3 s (`AERO_LEAD`).
+

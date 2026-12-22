@@ -72,7 +72,8 @@ local AERO_AOA is 10.             // deg: largest angle of attack in the descent
 local AERO_Q_REF is 30.           // kPa: above this, the angle of attack decreases as 1/q (same side force)
 local AERO_SMOOTH is 1.5.         // s: time constant of the steering offset in the descent
 local LAND_GAIN_DIST is 80.       // m: error that gives the largest angle in the landing burn above LAND_AERO_Q
-local AERO_GAIN_DIST is 150.     // m: error that gives the largest angle of attack (flight 22: with 500 m, an error of 80 m stayed for 14 s)
+local AERO_LEAD is 3.            // s: the descent steers on the error that the prediction will have after this time
+local AERO_GAIN_DIST is 300.     // m: error that gives the largest angle of attack (flight 22: with 500 m, an error of 80 m stayed for 14 s)
 local LAND_PLAN is 0.8.           // planned thrust fraction of the landing burn
 local LAND_ENGINES is 3.          // engines at the start of the landing burn: 3, or 1 for a burn on the centre engine only
 local LAND_SWITCH_SPEED is 150.   // m/s: below this speed the side engines stop and the centre engine lands the stage
@@ -1191,15 +1192,30 @@ if go {
   local aeroOffT is time:seconds.
   local aeroInt is V(0, 0, 0).
   local aeroIntT is time:seconds.
+  local evRate is V(0, 0, 0).
+  local evLast is V(0, 0, 0).
+  local evLeadT is 0.
   until false {
     // no thrust: the air pushes the stage away from the side where the top points
     fallUpdate().
     local ev3 is aeroErr().
     set bbEv to ev3.
     local aoa3 is AERO_AOA * min(1, AERO_Q_REF / max(1, ship:q * constant:atmtokpa)).
-    local k3 is clampN(ev3:mag / AERO_GAIN_DIST, 0, 1) * tan(aoa3).
+    // Flight 24: the predicted error went from 0 to +78, -124 and +173 m.
+    // The stage follows the command some seconds late, thus a command from
+    // the error alone oscillates. The command now uses the error that the
+    // prediction will have in AERO_LEAD seconds.
+    if fallT <> evLeadT {
+      if evLeadT > 0 and fallT - evLeadT < 3 {
+        set evRate to evRate * 0.5 + (ev3 - evLast) / (fallT - evLeadT) * 0.5.
+      }
+      set evLast to ev3.
+      set evLeadT to fallT.
+    }
+    local evC is ev3 + evRate * AERO_LEAD.
+    local k3 is clampN(evC:mag / AERO_GAIN_DIST, 0, 1) * tan(aoa3).
     local tNow3 is time:seconds.
-    set aeroOff to aeroOff + (-unit(ev3) * k3 - aeroOff) * min(1, (tNow3 - aeroOffT) / AERO_SMOOTH).
+    set aeroOff to aeroOff + (-unit(evC) * k3 - aeroOff) * min(1, (tNow3 - aeroOffT) / AERO_SMOOTH).
     set aeroOffT to tNow3.
     // Flights 12 and 13: above 20 kPa the stage stayed 6 to 7 deg from the
     // command, with a constant fin command. An integral term moves the aim
