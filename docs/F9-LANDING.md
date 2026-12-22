@@ -3,10 +3,11 @@
 The scripts fly a two-stage rocket from the pad. Stage 1 comes back to the
 launch site and lands. They are made for the `Falcon9-PEKKA` craft.
 
-The booster did 21 flights. The best result is flight 20: 1.5 m/s, 14 m
-from the landing point. Flight 21 landed on the Landing Zone 1 model with a
-reserve of 14 %. Refer to the flight reports at the end of this document and
-to [Test status](STATUS.md).
+The booster did 25 flights. The best result at the launch pad is flight 20:
+1.5 m/s, 14 m from the landing point. The best result at Landing Zone 1 is
+flight 25: 0.4 m/s, 30 m from the point, with a reserve of 14 %. Refer to
+the flight reports at the end of this document and to
+[Test status](STATUS.md).
 
 The stage 2 terminal asks for the landing zone before the countdown. Refer
 to [Landing zone](#landing-zone).

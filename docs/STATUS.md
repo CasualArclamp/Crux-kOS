@@ -41,7 +41,7 @@ KSP 1.12.5 with Realism Overhaul, from Cape Canaveral.
 | Warp when the stage is still | The first limit was too strict. The new limit is not flown. |
 | Stage computer off after the release | New. |
 | Four boosters | Two boosters use the same logic. |
-| Falcon 9 booster landing accuracy | Flight 21: the stage moved 70 m across the track in the landing burn. The cause is not known. The nozzles move in small fast steps in the boostback; a longer settling time made the stage overshoot. Refer to [Falcon 9 booster landing](F9-LANDING.md). |
+| Falcon 9 booster landing accuracy | The stage moved 70 m to 100 m across the track before the landing burn on flights 21 to 23. Flight 25 confirmed the correction. A swing of about 50 m stays in the descent. The nozzles move in small fast steps in the boostback; a longer settling time made the stage overshoot. Refer to [Falcon 9 booster landing](F9-LANDING.md). |
 | Steeper ascent with a stage 1 reserve | New. |
 
 ## Known limits
