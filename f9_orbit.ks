@@ -30,7 +30,7 @@ print " ".
 // Landing zone of the booster. The answer goes to the booster computer in a
 // file on the archive. With no answer in ZONE_WAIT seconds, the default is used.
 local zoneNames is list("PAD", "LZ-1", "LZ-2", "LZ-40").
-local zoneText is list("100 m west of the launch pad", "Landing Zone 1, Cape Canaveral", "Landing Zone 2, Cape Canaveral", "landing zone at SLC-40").
+local zoneText is list("100 m west of the launch pad", "Landing Zone 1 model, 13 km south-east", "Landing Zone 2 model, 13 km south-east", "real LZ-40 position, if it is on land").
 print "Landing zone of the booster:".
 from { local zi is 0. } until zi > 3 step { set zi to zi + 1. } do {
   print "  " + (zi + 1) + "  " + zoneNames[zi]:padright(6) + zoneText[zi].

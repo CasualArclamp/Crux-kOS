@@ -24,7 +24,7 @@ parameter takeFocus is 1.
 // ---------------- settings that you can change ----------------
 local LAND_ZONE is "PAD".         // landing zone: "PAD", "LZ-1", "LZ-2", "LZ-40" or "CUSTOM"
                                   //   PAD:    LAND_NORTH and LAND_EAST from the launch pad
-                                  //   LZ-1, LZ-2: Landing Zones 1 and 2 at Cape Canaveral (real coordinates)
+                                  //   LZ-1, LZ-2: the landing zone models of the CanaveralPads mod (positions from its files)
                                   //   LZ-40:  the landing zone at SLC-40 (approximate coordinates)
                                   //   CUSTOM: LAND_LAT and LAND_LNG
 local LAND_LAT is 28.4858.        // deg north, for CUSTOM
@@ -79,7 +79,6 @@ local LAND_1_LEAD is 5.           // s: the centre engine starts this long befor
                                   // Flight 15 used a dynamic pressure limit: the centre engine burned 21 s alone.
 local LAND_1_Q is 999.            // kPa: if below 500, the centre engine also starts when the dynamic pressure
                                   // is above this. 60 gives a more reliable ignition (TestFlight) and a long burn.
-local LAND_Q_REF is 20.           // kPa: as AERO_Q_REF, for the steering in the landing burn
 local LAND_ONE_H is 20.           // m: the side engines stop when the centre engine alone, at LAND_PLAN, stops the stage above this height
 local LAND_3_PLAN is 0.7.         // thrust fraction that the ignition plan uses for the three-engine part.
                                   // It is below 1, thus the stage can also stop if one engine does not start.
@@ -88,12 +87,13 @@ local LAND_3_FRAC is 1.           // thrust fraction of the three-engine part
 local LAND_LEAD is 3.0.           // s: time from the ignition command to thrust (measured: 2.9 s)
 local LAND_IGN_EST is 8500.       // m: estimated height of the centre engine ignition, for the prediction of the fall (flight 16: 8.8 km)
 local LAND_REACH_K is 0.8.        // horizontal travel in the landing burn, against a straight line (flight 16: 0.79)
-local AERO_INT_TAU is 4.          // s: the integral term of the pointing decays with this time, to prevent windup
+local AERO_INT_TAU is 1.          // s: the integral term of the pointing decays with this time while it pushes against the error
 local LAND_MAX_ALT is 25000.      // m above the landing point: no landing burn above this
 local LAND_STOP_H is 30.          // m: ignition when the predicted stop height is below this
 local LAND_AERO_Q is 25.           // kPa: above this the air is stronger than the tilted thrust in the landing burn
-local LAND_THRUST_Q is 6.          // kPa: below this the tilted thrust steers
-local LAND_TILT is 8.             // deg: largest steering angle in the landing burn
+local LAND_DOG_TILT is 15.        // deg: largest tilt from retrograde in the landing burn (dogleg)
+local LAND_AOA_Q is 150.          // kPa x deg: the tilt is not more than this divided by the dynamic pressure
+local LAND_AERO_K is 25.          // kN of side force from the air for each radian of tilt and each kPa (flights 16 and 17)
 local LEG_ALT is 400.             // m above the ground: landing legs out
 local TOUCHDOWN_SPEED is 1.5.     // m/s: descent rate in the last metres
 local ENGINE_VAC_KN is 922.7.     // kN: vacuum thrust of one engine
@@ -247,14 +247,15 @@ function pickTarget {
   set tgt to padTgt.
   set zoneName to "PAD".
   local zones is lexicon(
-    "LZ-1", latlng(28.4858, -80.5444),
-    "LZ-2", latlng(28.4879, -80.5429),
+    "LZ-1", latlng(28.4975, -80.5353),
+    "LZ-2", latlng(28.4991, -80.5362),
     "LZ-40", latlng(28.5598, -80.5765),
     "CUSTOM", latlng(LAND_LAT, LAND_LNG)).
   if zones:haskey(zoneWant) {
     local zt is zones[zoneWant].
     // the zone must be on land and near the pad: the terrain of the game is not the real Cape
-    if zt:terrainheight < 1 {
+    // LZ-1 and LZ-2 are models on low terrain: no water check for them
+    if zt:terrainheight < 1 and not (zoneWant = "LZ-1" or zoneWant = "LZ-2") {
       set zoneNote to zoneWant + " is in the water in this game. The landing point is at the pad.".
     } else if (zt:position - padTgt:position):mag > 60000 {
       set zoneNote to zoneWant + " is more than 60 km from the pad. The landing point is at the pad.".
@@ -839,7 +840,7 @@ function bbStart {
   if not BLACK_BOX or not homeconnection:isconnected { return. }
   if not exists("0:/logs") { createdir("0:/logs"). }
   set bbFile to "0:/logs/f9_booster_" + round(time:seconds) + ".csv".
-  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,stop_h,fin,rcs_gas,tgt_north,tgt_east,roll_rate,roll_cmd,event" to bbFile.
+  log "t,phase,alt,radar,vspd,hspd,spd,pitch,hdg,point_err,mass,prop,thrust,thr,q_kpa,drag,err,tgt_dist,mj,stop_h,fin,rcs_gas,tgt_north,tgt_east,roll_rate,roll_cmd,ctl_pitch,ctl_yaw,aoa,event" to bbFile.
 }
 function bbRow {
   parameter errM, txt.
@@ -857,7 +858,7 @@ function bbRow {
     + "," + round(90 - vang(ship:up:vector, ship:facing:vector), 1) + "," + round(hdg, 1)
     + "," + round(vang(ship:facing:vector, steerVec), 1) + "," + round(ship:mass, 2) + "," + round(propT(), 2)
     + "," + round(engThrust()) + "," + round(thr, 2) + "," + round(ship:q * constant:atmtokpa, 2)
-    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + round(hStop) + "," + finTxt + "," + round(gasNow()) + "," + round(vdot(tgtVec(), ship:north:vector)) + "," + round(vdot(tgtVec(), east)) + "," + round(rcW[2], 1) + "," + round(ship:control:roll, 2) + "," + txt to bbFile.
+    + "," + round(dragA, 2) + "," + round(errM) + "," + round(horiz(tgtVec()):mag) + "," + mj + "," + round(hStop) + "," + finTxt + "," + round(gasNow()) + "," + round(vdot(tgtVec(), ship:north:vector)) + "," + round(vdot(tgtVec(), east)) + "," + round(rcW[2], 1) + "," + round(ship:control:roll, 2) + "," + round(ship:control:pitch, 2) + "," + round(ship:control:yaw, 2) + "," + round(vang(ship:facing:vector, retro()), 1) + "," + txt to bbFile.
 }
 function evt {
   // event: to the display and to the black box
@@ -1173,8 +1174,13 @@ if go {
       // Flight 16: with no decay the term stayed large after the command
       // changed, and the stage turned 4 deg to the wrong side.
       local dtI is min(0.5, tNow3 - aeroIntT).
-      set aeroInt to aeroInt * (1 - dtI / AERO_INT_TAU) + (aimVec - ship:facing:vector) * AERO_INT * dtI.
-      if aeroInt:mag > 0.12 { set aeroInt to aeroInt:normalized * 0.12. }
+      // Flight 17: with a decay at all times the term was too weak. Above
+      // 60 kPa the stage stayed 5 to 8 deg from the command and flew 700 m long.
+      // Now the term decays only while it pushes against the error.
+      local eI is aimVec - ship:facing:vector.
+      if vdot(aeroInt, eI) < 0 { set aeroInt to aeroInt * max(0, 1 - dtI / AERO_INT_TAU). }
+      set aeroInt to aeroInt + eI * AERO_INT * dtI.
+      if aeroInt:mag > 0.2 { set aeroInt to aeroInt:normalized * 0.2. }
     }
     set aeroIntT to tNow3.
     set steerVec to (aimVec + aeroInt):normalized.
@@ -1357,15 +1363,23 @@ if go {
       // top, and the air pushes to the opposite side. At high dynamic pressure
       // the air is the stronger one (fourth flight: the tilt to the target made
       // the stage fall 2 km short). Between the two limits there is no tilt.
-      local qK is ship:q * constant:atmtokpa.
-      if qK > LAND_AERO_Q {
-        local k4 is clampN(ev4:mag / LAND_GAIN_DIST, 0, 1) * tan(AERO_AOA * min(1, LAND_Q_REF / max(1, ship:q * constant:atmtokpa))).
-        set steerVec to (retro() - unit(ev4) * k4):normalized.
-      } else if qK < LAND_THRUST_Q {
-        local k4 is clampN(ev4:mag / 300, 0, 1) * tan(LAND_TILT).
-        set steerVec to (retro() + unit(ev4) * k4):normalized.
-      } else {
+      // Dogleg. A tilted stage gets two side forces: the thrust pushes to the
+      // side of the top, and the air pushes to the opposite side. Flights 16
+      // and 17 measured the air: about LAND_AERO_K kN for each radian and kPa.
+      // The stronger force gives the direction of the tilt. With three engines
+      // the thrust is the stronger one below about 100 kPa; with the centre
+      // engine, below about 25 kPa.
+      local qK is max(0.1, ship:q * constant:atmtokpa).
+      local fT is engThrust().
+      local fA is LAND_AERO_K * qK.
+      local eff is (fT - fA) / max(1, max(fT, fA)).
+      local tiltMax is min(LAND_DOG_TILT, LAND_AOA_Q / qK).
+      if abs(eff) < 0.2 {
         set steerVec to retro().
+      } else {
+        local k4 is clampN(ev4:mag / LAND_GAIN_DIST, 0, 1) * tan(tiltMax).
+        if eff < 0 { set k4 to -k4. }
+        set steerVec to (retro() + unit(ev4) * k4):normalized.
       }
     } else {
       // last part: stop the horizontal speed, small move to the landing point

@@ -683,3 +683,26 @@ Causes of the 493 m, with corrections that are not flown:
 - The integral term of the pointing had no decay. After the command changed, the stage turned 4 deg to the wrong side from 13 km. The term now decays in 4 s (`AERO_INT_TAU`).
 - The prediction used an ignition at 4 km and 0.9 of the straight-line travel. The flight gave 8.8 km and 0.79 (`LAND_IGN_EST`, `LAND_REACH_K`).
 
+## Flight 17: 700 m long, on a roof
+
+The booster stopped at 1.2 m/s on the roof of a building, 697 m west of the point, and fell.
+
+- Above 60 kPa the top stayed 5 to 8 deg east of retrograde. The command was retrograde. The lift moved the stage 700 m to the west.
+- On flight 16 the top went 4 deg to the west side, and the stage landed 493 m short.
+- Thus the integral term of the pointing was too strong on flight 16 and too weak on flight 17. It now has its full strength, and it decays only while it pushes against the error.
+- `LZ-1` was refused as "in the water". The real coordinates are not where the game has its landing zone models. `LZ-1` and `LZ-2` now use the positions of the CanaveralPads models, about 13 km south-east of the pad.
+
+## Dogleg in the landing burn
+
+The stage tilts from retrograde in the landing burn to move the landing point. The air pushes against the thrust: flights 16 and 17 gave about 25 kN for each radian and kPa (`LAND_AERO_K`). The stronger force gives the direction of the tilt.
+
+| Setting | Value | Function |
+|---|---|---|
+| `LAND_DOG_TILT` | 15 deg | Largest tilt |
+| `LAND_AOA_Q` | 150 kPa x deg | The tilt is not more than this divided by the dynamic pressure |
+| `LAND_GAIN_DIST` | 150 m | Error that gives the largest tilt |
+
+The dogleg corrects about 100 m. It is strong only below 10 kPa, in the last 900 m. The descent through the air must do the large corrections.
+
+The black box has three new columns: `ctl_pitch`, `ctl_yaw` and `aoa`. These changes are not flown.
+
