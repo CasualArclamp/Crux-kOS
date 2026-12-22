@@ -729,3 +729,14 @@ The booster landed at 2.3 m/s with 8.9 t of propellant, 153 m short and 130 m no
 | The top moved 5 deg above 100 kPa | The fin commands were at their limit on alternate sides | `FIN_Q_HIGH` 80: above it the fin gain decreases as 1/q |
 | The top went 10 deg north at the ignition command | The kOS steering took the control 3 s before the thrust and moved the fins with its full gain. The lift gave 20 m/s across the track. | The fin controller keeps the control until the side engines start |
 
+## Flight 20: 14 m from the point
+
+The booster landed at 1.5 m/s with 7.9 t of propellant, 14 m from the point. This flight had the three corrections of flight 19.
+
+| Item | Flight 19 | Flight 20 |
+|---|---|---|
+| Error at the landing burn start | 301 m | 59 m |
+| Speed across the track at the ignition | 23 m/s | 0 m/s |
+| Largest angle from retrograde at the ignition | 10.5 deg | 3.2 deg |
+| Distance from the point | 204 m | 14 m |
+
