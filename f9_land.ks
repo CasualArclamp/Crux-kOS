@@ -86,7 +86,9 @@ local LAND_3_PLAN is 0.7.         // thrust fraction that the ignition plan uses
 local AERO_INT is 0.3.            // 1/s: integral gain of the pointing in the descent through the air
 local LAND_3_FRAC is 1.           // thrust fraction of the three-engine part
 local LAND_LEAD is 3.0.           // s: time from the ignition command to thrust (measured: 2.9 s)
-local LAND_IGN_EST is 4000.       // m: estimated ignition height, for the prediction of the fall
+local LAND_IGN_EST is 8500.       // m: estimated height of the centre engine ignition, for the prediction of the fall (flight 16: 8.8 km)
+local LAND_REACH_K is 0.8.        // horizontal travel in the landing burn, against a straight line (flight 16: 0.79)
+local AERO_INT_TAU is 4.          // s: the integral term of the pointing decays with this time, to prevent windup
 local LAND_MAX_ALT is 25000.      // m above the landing point: no landing burn above this
 local LAND_STOP_H is 30.          // m: ignition when the predicted stop height is below this
 local LAND_AERO_Q is 25.           // kPa: above this the air is stronger than the tilted thrust in the landing burn
@@ -621,7 +623,7 @@ function fallUpdate {
     set vDn to vDnNew.
     set nF to nF + 1.
   }
-  set reachF to reachF + 0.9 * max(0, hS) * vHz / max(1, vDn).
+  set reachF to reachF + LAND_REACH_K * max(0, hS) * vHz / max(1, vDn).
   set fallImp to body:geopositionof(ship:position + unit(vHzV) * reachF).
   set fallOk to true.
 }
@@ -1161,8 +1163,11 @@ if go {
     // point until the stage is on the command.
     local aimVec is (retro() + aeroOff):normalized.
     if finOn {
-      set aeroInt to aeroInt + (aimVec - ship:facing:vector) * AERO_INT * min(0.5, tNow3 - aeroIntT).
-      if aeroInt:mag > 0.2 { set aeroInt to aeroInt:normalized * 0.2. }
+      // Flight 16: with no decay the term stayed large after the command
+      // changed, and the stage turned 4 deg to the wrong side.
+      local dtI is min(0.5, tNow3 - aeroIntT).
+      set aeroInt to aeroInt * (1 - dtI / AERO_INT_TAU) + (aimVec - ship:facing:vector) * AERO_INT * dtI.
+      if aeroInt:mag > 0.12 { set aeroInt to aeroInt:normalized * 0.12. }
     }
     set aeroIntT to tNow3.
     set steerVec to (aimVec + aeroInt):normalized.

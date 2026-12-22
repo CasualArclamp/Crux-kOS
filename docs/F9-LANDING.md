@@ -661,3 +661,19 @@ or more than 60 km from the pad, the script reports it and uses `PAD`.
 The launch pad of the game is at 28.549 N, 80.656 W, thus LZ-1 is about
 13 km to the south-east. A landing at a zone is not flown.
 
+## Flight 16: centre engine 5 s before the side engines
+
+The booster landed at 1.7 m/s with 8.1 t of propellant, 493 m short.
+
+| Step | Data |
+|---|---|
+| Centre engine on | 8.8 km, 695 m/s |
+| Side engines on | 5.6 km, 589 m/s, 114 kPa. All three started. |
+| Side engines off | 237 m/s at 2.8 km. Centre engine at 69 % for 23 s. |
+| Roll rate in the boostback | 0 deg/s with the roll commands off |
+
+Causes of the 493 m, with corrections that are not flown:
+
+- The integral term of the pointing had no decay. After the command changed, the stage turned 4 deg to the wrong side from 13 km. The term now decays in 4 s (`AERO_INT_TAU`).
+- The prediction used an ignition at 4 km and 0.9 of the straight-line travel. The flight gave 8.8 km and 0.79 (`LAND_IGN_EST`, `LAND_REACH_K`).
+
