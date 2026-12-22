@@ -605,3 +605,22 @@ three engines stops the stage at the ground. Below 150 m/s they stop.
 The side engines still start at high dynamic pressure. The plan has margin
 for one side engine that does not start. This sequence is not flown.
 
+## Flight 14: first landing with 1 then 3 then 1
+
+The booster landed at 2.4 m/s, 37 m from the landing point, with 6.8 t of
+propellant. All three engines started.
+
+| Step | Data |
+|---|---|
+| Centre engine on | 15.6 km, 792 m/s, 61 kPa |
+| Side engines on | 4.6 km, 487 m/s, 88 kPa |
+| Side engines off | 142 m/s at 2.2 km |
+| Centre engine to the ground | 31 s at about 55 % thrust |
+
+The integral term in the descent steering worked: the error was 70 m at 17 km.
+
+The side engines stopped too high, thus the burn saved no propellant.
+Correction, not flown: the side engines now stop when the centre engine
+alone, at 80 % thrust, stops the stage at the ground (`LAND_ONE_H`). The
+fixed switch speed is not used. Below 60 m/s the side engines always stop.
+

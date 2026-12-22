@@ -71,6 +71,7 @@ local LAND_CENTRE_FIRST is true.  // true: 1 then 3 then 1. The centre engine st
 local LAND_1_Q is 60.             // kPa: the centre engine starts when the dynamic pressure is above this.
                                   // An ignition is less reliable at high dynamic pressure (TestFlight).
 local LAND_Q_REF is 20.           // kPa: as AERO_Q_REF, for the steering in the landing burn
+local LAND_ONE_H is 20.           // m: the side engines stop when the centre engine alone, at LAND_PLAN, stops the stage above this height
 local LAND_3_PLAN is 0.7.         // thrust fraction that the ignition plan uses for the three-engine part.
                                   // It is below 1, thus the stage can also stop if one engine does not start.
 local AERO_INT is 0.3.            // 1/s: integral gain of the pointing in the descent through the air
@@ -1158,6 +1159,7 @@ if go {
   local tL is time:seconds.
   local tL3 is tL.
   local tChk1 is 0.
+  local oneOk is false.
   if land1 { set hStop to 99999. }
   local legsOut is false.
   local tLegs is 0.
@@ -1196,6 +1198,18 @@ if go {
         for e in sideEngs { e:activate(). }
         evt("Side engines on at " + round(hNow) + " m; " + round(spd) + " m/s; " + round(ship:q * constant:atmtokpa) + " kPa.").
       }
+    } else if landN > 1 and hNow > 80 and vd > 25 and time:seconds - tL3 > LAND_LEAD + 0.7 {
+      // Three engines burn. Flight 14: with a fixed switch speed the side
+      // engines stopped at 2.2 km, and the centre engine then burned 31 s at
+      // low thrust. Now the side engines stop when the centre engine alone,
+      // at the planned thrust, stops the stage at the ground.
+      set thr to lever(LAND_3_FRAC).
+      local nKeep is landN.
+      set landN to 1.
+      set hStop to landStopHeight(LAND_PLAN, 0).
+      set landN to nKeep.
+      set oneOk to hStop > LAND_ONE_H.
+      if oneOk { set fPlan to LAND_PLAN. }
     } else if hNow > 80 and vd > 25 {
       // the engines give no thrust for LAND_LEAD seconds after the command
       local leadL is 0.
@@ -1226,7 +1240,7 @@ if go {
         if nOn >= 1 { set land3Sim to LAND_3_FRAC. }
       }
       local lowNow is hNow <= 80 or vd <= 25.
-      if landN = 1 or lowNow or (spd < LAND_SWITCH_SPEED and (fPlan < 0.97 or hStop > -20 or spd < 60)) {
+      if landN = 1 or lowNow or oneOk or spd < 60 {
         set landN to 1.
         if ctrEng:thrust > 1 {
           for e in sideEngs { if e:ignition { e:shutdown(). } }
